@@ -1,0 +1,2581 @@
+/**
+ * ========================================================================
+ * Js_Features_Init.html — ALERT ENGINE, E-ARSIP DRIVE, AUDIT LOG/BACKUP, USER/MASTER & INISIALISASI EVENT
+ * ========================================================================
+ */
+
+/**
+ * ========================================================================
+ * FASE 1: SISTEM PENGINGAT JATUH TEMPO KONTRAK PPPK & KGB (ALERT ENGINE)
+ * ========================================================================
+ */
+let CachedAlertsData = { list: [], summary: { total: 0, darurat: 0, siaga: 0, waspada: 0, kadaluarsa: 0, kontrak: 0, kgb: 0 } };
+
+function calculateAlertEngine(asnList) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const alerts = [];
+  let cntDarurat = 0;
+  let cntSiaga = 0;
+  let cntWaspada = 0;
+  let cntKadaluarsa = 0;
+  let cntKontrak = 0;
+  let cntKgb = 0;
+
+  (asnList || []).forEach(item => {
+    const nip = String(item.nip || '').trim();
+    const st = String(item.status_pegawai || '').toUpperCase();
+    const isPppk = st.includes('PPPK');
+
+    // 1. PENGINGAT JATUH TEMPO KONTRAK PPPK
+    if (isPppk) {
+      let tglAkhirKontrak = parseDateSmart(item.tgl_sk_pns);
+      let isEstimated = false;
+
+      if (!tglAkhirKontrak && item.tgl_sk_cpns) {
+        const start = parseDateSmart(item.tgl_sk_cpns);
+        if (start) {
+          tglAkhirKontrak = new Date(start.getFullYear() + 1, start.getMonth(), start.getDate());
+        }
+      }
+
+      if (!tglAkhirKontrak && nip.length === 18) {
+        const thnAngkat = parseInt(nip.substring(8, 12), 10);
+        if (thnAngkat >= 2019 && thnAngkat <= 2030) {
+          tglAkhirKontrak = new Date(thnAngkat + 1, 11, 31);
+          isEstimated = true;
+        }
+      }
+
+      if (tglAkhirKontrak) {
+        tglAkhirKontrak.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((tglAkhirKontrak.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+
+        let urgency = '';
+        let badgeClass = '';
+        let urgencyLabel = '';
+
+        if (diffDays < 0) {
+          urgency = 'Kadaluarsa';
+          urgencyLabel = 'Lewat ' + Math.abs(diffDays) + ' Hari';
+          badgeClass = 'bg-dark text-white border';
+          cntKadaluarsa++;
+        } else if (diffDays <= 30) {
+          urgency = 'Darurat';
+          urgencyLabel = 'Sisa ' + diffDays + ' Hari';
+          badgeClass = 'bg-danger text-white';
+          cntDarurat++;
+        } else if (diffDays <= 60) {
+          urgency = 'Siaga';
+          urgencyLabel = 'Sisa ' + diffDays + ' Hari';
+          badgeClass = 'bg-warning text-dark';
+          cntSiaga++;
+        } else if (diffDays <= 90) {
+          urgency = 'Waspada';
+          urgencyLabel = 'Sisa ' + diffDays + ' Hari';
+          badgeClass = 'bg-info text-dark';
+          cntWaspada++;
+        }
+
+        if (urgency) {
+          cntKontrak++;
+          const dStr = tglAkhirKontrak.getDate() + '/' + (tglAkhirKontrak.getMonth() + 1) + '/' + tglAkhirKontrak.getFullYear();
+          alerts.push({
+            id_record: item.id_record,
+            nip: nip,
+            nama: item.nama || '-',
+            jabatan: item.jabatan || '-',
+            opd: item.opd || '-',
+            status_pegawai: item.status_pegawai || 'PPPK',
+            jenisAlert: 'Kontrak PPPK',
+            tglTarget: dStr,
+            targetDateObj: tglAkhirKontrak,
+            diffDays: diffDays,
+            urgency: urgency,
+            urgencyLabel: urgencyLabel,
+            badgeClass: badgeClass,
+            isEstimated: isEstimated
+          });
+        }
+      }
+    }
+
+    // 2. PENGINGAT KENAIKAN GAJI BERKALA (KGB TIAP 2 TAHUN)
+    if (nip.length === 18) {
+      const thnAngkat = parseInt(nip.substring(8, 12), 10);
+      if (thnAngkat >= 1980 && thnAngkat <= 2030) {
+        const curYear = today.getFullYear();
+        let nextKgbYear = thnAngkat + 2;
+        while (nextKgbYear < curYear) {
+          nextKgbYear += 2;
+        }
+
+        const blnAngkat = isPppk ? 2 : (parseInt(nip.substring(12, 14), 10) - 1 || 2);
+        let kgbDate = new Date(nextKgbYear, blnAngkat, 1);
+        kgbDate.setHours(0, 0, 0, 0);
+
+        let diffDaysKgb = Math.ceil((kgbDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        if (diffDaysKgb < -90) {
+          kgbDate = new Date(nextKgbYear + 2, blnAngkat, 1);
+          kgbDate.setHours(0, 0, 0, 0);
+          diffDaysKgb = Math.ceil((kgbDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+        }
+
+        let urgencyKgb = '';
+        let badgeClassKgb = '';
+        let urgencyLabelKgb = '';
+
+        if (diffDaysKgb < 0 && diffDaysKgb >= -90) {
+          urgencyKgb = 'Kadaluarsa';
+          urgencyLabelKgb = 'Lewat ' + Math.abs(diffDaysKgb) + ' Hari';
+          badgeClassKgb = 'bg-dark text-white border';
+          cntKadaluarsa++;
+        } else if (diffDaysKgb >= 0 && diffDaysKgb <= 30) {
+          urgencyKgb = 'Darurat';
+          urgencyLabelKgb = 'Sisa ' + diffDaysKgb + ' Hari';
+          badgeClassKgb = 'bg-danger text-white';
+          cntDarurat++;
+        } else if (diffDaysKgb > 30 && diffDaysKgb <= 60) {
+          urgencyKgb = 'Siaga';
+          urgencyLabelKgb = 'Sisa ' + diffDaysKgb + ' Hari';
+          badgeClassKgb = 'bg-warning text-dark';
+          cntSiaga++;
+        } else if (diffDaysKgb > 60 && diffDaysKgb <= 90) {
+          urgencyKgb = 'Waspada';
+          urgencyLabelKgb = 'Sisa ' + diffDaysKgb + ' Hari';
+          badgeClassKgb = 'bg-info text-dark';
+          cntWaspada++;
+        }
+
+        if (urgencyKgb) {
+          cntKgb++;
+          const kgbStr = kgbDate.getDate() + '/' + (kgbDate.getMonth() + 1) + '/' + kgbDate.getFullYear();
+          alerts.push({
+            id_record: item.id_record,
+            nip: nip,
+            nama: item.nama || '-',
+            jabatan: item.jabatan || '-',
+            opd: item.opd || '-',
+            status_pegawai: item.status_pegawai || (isPppk ? 'PPPK' : 'PNS'),
+            jenisAlert: 'KGB',
+            tglTarget: kgbStr,
+            targetDateObj: kgbDate,
+            diffDays: diffDaysKgb,
+            urgency: urgencyKgb,
+            urgencyLabel: urgencyLabelKgb,
+            badgeClass: badgeClassKgb,
+            isEstimated: false
+          });
+        }
+      }
+    }
+  });
+
+  alerts.sort((a, b) => a.diffDays - b.diffDays);
+
+  return {
+    list: alerts,
+    summary: {
+      total: alerts.length,
+      darurat: cntDarurat,
+      siaga: cntSiaga,
+      waspada: cntWaspada,
+      kadaluarsa: cntKadaluarsa,
+      kontrak: cntKontrak,
+      kgb: cntKgb
+    }
+  };
+}
+
+function renderDashboardAlerts() {
+  CachedAlertsData = calculateAlertEngine(AppState.asnList);
+  const sum = CachedAlertsData.summary;
+
+  if (sum.total > 0) {
+    $('#badge-nav-alert-count').text(sum.total).removeClass('d-none');
+    $('#banner-alert-box').removeClass('d-none');
+
+    let descText = 'Terdapat ';
+    const parts = [];
+    if (sum.kontrak > 0) parts.push('<b>' + sum.kontrak + ' Kontrak PPPK</b>');
+    if (sum.kgb > 0) parts.push('<b>' + sum.kgb + ' Kenaikan Gaji Berkala (KGB)</b>');
+    descText += parts.join(' dan ') + ' yang jatuh tempo dalam 90 hari ke depan (&le; 90 Hari).';
+    if (sum.darurat > 0) descText += ' <span class="badge bg-danger ms-1">' + sum.darurat + ' Darurat (&le;30 Hari)</span>';
+    if (sum.siaga > 0) descText += ' <span class="badge bg-warning text-dark ms-1">' + sum.siaga + ' Siaga</span>';
+
+    $('#banner-alert-desc').html(descText);
+  } else {
+    $('#badge-nav-alert-count').addClass('d-none');
+    $('#banner-alert-box').addClass('d-none');
+  }
+}
+
+function openAlertDetailsModal() {
+  CachedAlertsData = calculateAlertEngine(AppState.asnList);
+  const sum = CachedAlertsData.summary;
+
+  $('#stat-alert-darurat').text(sum.darurat);
+  $('#stat-alert-siaga').text(sum.siaga);
+  $('#stat-alert-waspada').text(sum.waspada);
+  $('#stat-alert-kadaluarsa').text(sum.kadaluarsa);
+
+  const opdList = Array.from(new Set(CachedAlertsData.list.map(a => a.opd).filter(Boolean))).sort();
+  let opdOpts = '<option value="">Semua OPD (' + opdList.length + ' OPD)</option>';
+  opdList.forEach(opd => {
+    opdOpts += '<option value="' + esc(opd) + '">' + esc(opd) + '</option>';
+  });
+  $('#alert-filter-opd').html(opdOpts);
+
+  renderAlertModalTable();
+  if (AppState.user && AppState.user.role === 'admin') {
+    checkAutoAlertEmailStatus();
+  }
+  new bootstrap.Modal(document.getElementById('modalAlertDetails')).show();
+}
+
+function renderAlertModalTable() {
+  const fType = $('#alert-filter-type').val();
+  const fUrgency = $('#alert-filter-urgency').val();
+  const fOpd = $('#alert-filter-opd').val();
+
+  let filtered = CachedAlertsData.list.filter(item => {
+    if (fType && item.jenisAlert !== fType) return false;
+    if (fUrgency && item.urgency !== fUrgency) return false;
+    if (fOpd && item.opd !== fOpd) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    $('#tbody-alert-details').html('<tr><td colspan="8" class="text-center py-4 text-muted"><i class="bi bi-check-circle text-success fs-4 d-block mb-1"></i>Tidak ada data jatuh tempo sesuai kriteria filter ini.</td></tr>');
+    return;
+  }
+
+  let rowsHtml = '';
+  filtered.forEach((item, idx) => {
+    const typeBadge = item.jenisAlert === 'Kontrak PPPK'
+      ? '<span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle rounded-pill"><i class="bi bi-file-earmark-text me-1"></i>Kontrak PPPK</span>'
+      : '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill"><i class="bi bi-cash-stack me-1"></i>Berkala KGB</span>';
+
+    const estTag = item.isEstimated
+      ? ' <span class="badge bg-light text-secondary border small" title="Dihitung dari Tahun Pengangkatan NIP">Estimasi</span>'
+      : '';
+
+    rowsHtml += '<tr>'
+      + '<td class="text-center text-muted small">' + (idx + 1) + '</td>'
+      + '<td class="font-monospace small fw-semibold">' + esc(item.nip) + '</td>'
+      + '<td class="fw-semibold">' + esc(item.nama) + '</td>'
+      + '<td class="small">' + esc(item.opd) + '</td>'
+      + '<td>' + typeBadge + '</td>'
+      + '<td class="small font-monospace">' + esc(item.tglTarget) + estTag + '</td>'
+      + '<td class="text-center"><span class="badge ' + item.badgeClass + ' rounded-pill px-2 py-1">' + item.urgencyLabel + '</span></td>'
+      + '<td class="text-center">'
+      + '  <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-alert-edit-asn" data-id="' + esc(item.id_record) + '" title="Buka Form Edit Data ASN">'
+      + '    <i class="bi bi-pencil-square me-1"></i>Update SK'
+      + '  </button>'
+      + '</td>'
+      + '</tr>';
+  });
+
+  $('#tbody-alert-details').html(rowsHtml);
+}
+
+function exportAlertsToExcel() {
+  const fType = $('#alert-filter-type').val();
+  const fUrgency = $('#alert-filter-urgency').val();
+  const fOpd = $('#alert-filter-opd').val();
+
+  const filtered = CachedAlertsData.list.filter(item => {
+    if (fType && item.jenisAlert !== fType) return false;
+    if (fUrgency && item.urgency !== fUrgency) return false;
+    if (fOpd && item.opd !== fOpd) return false;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    Swal.fire('Data Kosong', 'Tidak ada daftar pegawai jatuh tempo untuk diekspor.', 'info');
+    return;
+  }
+
+  const headers = ['No', 'NIP', 'Nama Pegawai', 'Jabatan', 'OPD / Unit Kerja', 'Status Pegawai', 'Jenis Pengingat', 'Tanggal Jatuh Tempo', 'Sisa Hari', 'Kategori Urgensi', 'Keterangan'];
+  const dataRows = [
+    ['PEMERINTAH KABUPATEN LEBONG - DAFTAR TINDAK LANJUT JATUH TEMPO'],
+    ['Pengingat Kontrak Kerja PPPK & Kenaikan Gaji Berkala (KGB)'],
+    ['Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' | Oleh: ' + (AppState.user ? AppState.user.nama_lengkap : '-')],
+    [],
+    headers
+  ];
+
+  filtered.forEach((item, idx) => {
+    dataRows.push([
+      idx + 1,
+      String(item.nip),
+      item.nama,
+      item.jabatan,
+      item.opd,
+      item.status_pegawai,
+      item.jenisAlert,
+      item.tglTarget,
+      item.diffDays,
+      item.urgency,
+      item.isEstimated ? 'Estimasi Siklus NIP' : 'Berdasarkan Tanggal SK'
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(dataRows);
+  ws['!cols'] = [
+    { wch: 6 }, { wch: 22 }, { wch: 30 }, { wch: 25 }, { wch: 35 },
+    { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 12 }, { wch: 16 }, { wch: 25 }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Jatuh_Tempo_Kontrak_KGB');
+
+  const fileName = 'Tindak_Lanjut_Jatuh_Tempo_' + new Date().toISOString().slice(0, 10) + '.xlsx';
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  saveBlobCompat(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), fileName);
+}
+
+function sendAlertEmailFromClient() {
+  const btn = $('#btn-send-alert-email');
+  btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...');
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      btn.prop('disabled', false).html('<i class="bi bi-envelope-at-fill me-1"></i> Kirim Rekap ke Email Admin');
+      if (res.success) {
+        Swal.fire('Email Terkirim', res.message, 'success');
+      } else {
+        Swal.fire('Gagal Mengirim', res.message, 'warning');
+      }
+    })
+    .withFailureHandler(function (err) {
+      btn.prop('disabled', false).html('<i class="bi bi-envelope-at-fill me-1"></i> Kirim Rekap ke Email Admin');
+      handleServerError(err);
+    })
+    .sendAlertEmailToAdmin(AppState.token);
+}
+
+// ==========================================
+// FASE 5: MANAJEMEN E-ARSIP BERKAS DIGITAL (GOOGLE DRIVE)
+// ==========================================
+
+let currentEArsipAsn = null;
+
+const EARSIP_MANDATORY_LIST = [
+  "SK CPNS / Pengangkatan PPPK",
+  "SK PNS / Perjanjian Kerja PPPK",
+  "SK Kenaikan Pangkat (KP)",
+  "SK Kenaikan Gaji Berkala (KGB)",
+  "Ijazah & Transkrip",
+  "Penilaian Kinerja (SKP)"
+];
+
+/**
+ * Membuka modal E-Arsip untuk satu ASN tertentu
+ */
+function openEArsipModal(asnItem) {
+  if (!asnItem || !asnItem.nip) {
+    Swal.fire('Data Tidak Valid', 'Data pegawai tidak ditemukan untuk membuka E-Arsip.', 'error');
+    return;
+  }
+
+  currentEArsipAsn = asnItem;
+
+  // Populate header info
+  $('#earsip-pegawai-nama').text(asnItem.nama || '-');
+  $('#earsip-pegawai-jenis').text(asnItem.status_pegawai || 'PNS');
+  $('#earsip-pegawai-nip').text(asnItem.nip || '-');
+  $('#earsip-pegawai-jabatan').text(asnItem.jabatan || '-');
+  $('#earsip-pegawai-opd').text(asnItem.opd || '-');
+
+  // Reset form upload
+  $('#form-upload-earsip')[0].reset();
+  $('#earsip-select-kategori').val('');
+  $('#earsip-file-input').val('');
+  $('#earsip-input-catatan').val('');
+
+  // Show modal
+  $('#modalEArsip').modal('show');
+
+  // Fetch archive list from Google Drive / GAS Backend
+  loadAsnArchiveFiles(asnItem.nip);
+}
+
+/**
+ * Mengambil daftar file arsip dari backend GAS
+ */
+function loadAsnArchiveFiles(nip) {
+  $('#tbody-earsip-files').html('<tr><td colspan="4" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat berkas dari Google Drive...</td></tr>');
+  $('#earsip-progress-bar').css('width', '0%');
+  $('#earsip-progress-badge').text('Memeriksa...');
+
+  google.script.run
+    .withSuccessHandler(function(response) {
+      if (!response || !response.success) {
+        $('#tbody-earsip-files').html('<tr><td colspan="4" class="text-center py-3 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Gagal memuat berkas: ' + esc(response ? response.message : 'Terjadi kesalahan') + '</td></tr>');
+        return;
+      }
+
+      renderEArsipTable(response);
+    })
+    .withFailureHandler(function(err) {
+      console.error('Error loadAsnArchiveFiles:', err);
+      $('#tbody-earsip-files').html('<tr><td colspan="4" class="text-center py-3 text-danger"><i class="bi bi-exclamation-triangle me-1"></i>Gagal terhubung ke Google Drive: ' + esc(err.message || err) + '</td></tr>');
+    })
+    .getAsnArchiveList(AppState.token, nip);
+}
+
+/**
+ * Merender tabel berkas terunggah beserta indikator kelengkapan
+ */
+function renderEArsipTable(archiveData) {
+  const files = archiveData.files || [];
+  const stats = archiveData.stats || { total: 0, mandatoryCompleted: 0, mandatoryTotal: 6, percent: 0 };
+  const folderUrl = archiveData.folderUrl;
+
+  // Update progress bar & stats
+  const percent = stats.percent || 0;
+  $('#earsip-progress-bar').css('width', percent + '%').text(percent + '%');
+  $('#earsip-progress-badge').text(stats.mandatoryCompleted + ' / ' + stats.mandatoryTotal + ' Berkas (' + percent + '%)');
+  $('#earsip-total-files-count').text('Total: ' + files.length + ' berkas terunggah');
+
+  // Update warna progress bar
+  $('#earsip-progress-bar').removeClass('bg-danger bg-warning bg-success');
+  if (percent >= 100) {
+    $('#earsip-progress-bar').addClass('bg-success');
+  } else if (percent >= 50) {
+    $('#earsip-progress-bar').addClass('bg-warning');
+  } else {
+    $('#earsip-progress-bar').addClass('bg-danger');
+  }
+
+  // Tombol buka folder di Drive (SEC-04: validasi prefix URL & escape HTML)
+  const safeDriveFolderUrl = /^https:\/\/drive\.google\.com\//i.test(String(folderUrl || '').trim()) ? String(folderUrl).trim() : '';
+  if (safeDriveFolderUrl) {
+    $('#btn-open-asn-drive-folder').attr('href', safeDriveFolderUrl).removeClass('d-none');
+    $('#earsip-folder-link-container').html('<a href="' + esc(safeDriveFolderUrl) + '" target="_blank" rel="noopener noreferrer" class="small text-decoration-none fw-semibold"><i class="bi bi-google me-1"></i>Folder Drive Pegawai</a>');
+  } else {
+    $('#btn-open-asn-drive-folder').addClass('d-none');
+    $('#earsip-folder-link-container').empty();
+  }
+
+  if (files.length === 0) {
+    let emptyHtml = '<tr><td colspan="4" class="text-center py-4 text-muted">';
+    emptyHtml += '<i class="bi bi-folder-x fs-2 d-block text-secondary mb-2"></i>';
+    emptyHtml += 'Belum ada berkas digital yang diunggah untuk pegawai ini.<br>';
+    emptyHtml += '<small class="text-muted">Gunakan form di samping kanan untuk mengunggah SK, Ijazah, atau SKP.</small>';
+    emptyHtml += '</td></tr>';
+    $('#tbody-earsip-files').html(emptyHtml);
+    return;
+  }
+
+  // Map berkas
+  let html = '';
+  files.forEach((f, idx) => {
+    const isMandatory = EARSIP_MANDATORY_LIST.includes(f.kategori);
+    const badgeKat = isMandatory 
+      ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle py-1">' + esc(f.kategori) + '</span>'
+      : '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-1">' + esc(f.kategori) + '</span>';
+
+    const sizeKb = f.file_size_kb ? f.file_size_kb + ' KB' : '-';
+    const fileIcon = (f.file_type && f.file_type.includes('image')) ? 'bi-file-earmark-image text-warning' : 'bi-file-earmark-pdf text-danger';
+
+    html += '<tr>';
+    html += '  <td>' + badgeKat + (f.catatan ? '<div class="small text-muted fst-italic mt-1">' + esc(f.catatan) + '</div>' : '') + '</td>';
+    html += '  <td>';
+    html += '    <div class="fw-semibold text-dark text-break"><i class="bi ' + fileIcon + ' me-1"></i>' + esc(f.nama_file) + '</div>';
+    html += '    <div class="text-muted" style="font-size: 0.75rem;">Ukuran: ' + sizeKb + ' &bull; Diunggah: ' + esc(f.uploaded_at || '-') + ' (' + esc(f.uploaded_by || '-') + ')</div>';
+    html += '  </td>';
+    html += '  <td><span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check2 me-1"></i>Tersimpan</span></td>';
+    html += '  <td class="text-center">';
+    html += '    <div class="d-flex justify-content-center gap-1">';
+    const safeViewUrl = /^https:\/\/(drive|docs)\.google\.com\//i.test(String(f.view_url || '').trim()) ? String(f.view_url).trim() : '';
+    const safeDlUrl = /^https:\/\/(drive|docs)\.google\.com\//i.test(String(f.download_url || '').trim()) ? String(f.download_url).trim() : '';
+    if (safeViewUrl) {
+      html += '      <a href="' + esc(safeViewUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm py-0 px-2" title="Buka Dokumen di Google Drive"><i class="bi bi-eye-fill"></i></a>';
+    }
+    if (safeDlUrl) {
+      html += '      <a href="' + esc(safeDlUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm py-0 px-2" title="Unduh Berkas"><i class="bi bi-download"></i></a>';
+    }
+    if (AppState.user && (AppState.user.role === 'admin' || AppState.user.role === 'operator_opd')) {
+      html += '      <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-earsip" data-id="' + esc(f.id_arsip) + '" data-name="' + esc(f.nama_file) + '" title="Hapus Berkas"><i class="bi bi-trash"></i></button>';
+    }
+    html += '    </div>';
+    html += '  </td>';
+    html += '</tr>';
+  });
+
+  $('#tbody-earsip-files').html(html);
+}
+
+/**
+ * Handle unggah berkas dari form modal E-Arsip
+ */
+function handleEArsipUpload(e) {
+  e.preventDefault();
+
+  if (!currentEArsipAsn) {
+    Swal.fire('Data Kosong', 'Pilih data pegawai terlebih dahulu.', 'warning');
+    return;
+  }
+
+  const kategori = $('#earsip-select-kategori').val();
+  const fileInput = document.getElementById('earsip-file-input');
+  const catatan = $('#earsip-input-catatan').val();
+
+  if (!kategori) {
+    Swal.fire('Kategori Belum Dipilih', 'Silakan pilih kategori dokumen yang akan diunggah.', 'warning');
+    return;
+  }
+
+  if (!fileInput.files || fileInput.files.length === 0) {
+    Swal.fire('File Belum Dipilih', 'Silakan pilih berkas dokumen yang ingin diunggah.', 'warning');
+    return;
+  }
+
+  const file = fileInput.files[0];
+  const maxBytes = 10 * 1024 * 1024; // 10 MB (SEC-09)
+  if (file.size > maxBytes) {
+    Swal.fire('Ukuran Terlalu Besar', 'Ukuran berkas maksimal 10 MB demi keandalan transmisi. File Anda: ' + (file.size / (1024 * 1024)).toFixed(1) + ' MB.', 'error');
+    return;
+  }
+
+  const btnSubmit = $('#btn-submit-upload-earsip');
+  btnSubmit.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Mengunggah ke Drive...');
+
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const base64Data = evt.target.result.split(',')[1];
+    const payload = {
+      nip: currentEArsipAsn.nip,
+      nama_pegawai: currentEArsipAsn.nama,
+      kategori: kategori,
+      fileName: file.name,
+      fileBase64: base64Data,
+      fileMime: file.type || 'application/pdf',
+      catatan: catatan
+    };
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        btnSubmit.prop('disabled', false).html('<i class="bi bi-cloud-arrow-up-fill me-1"></i> Unggah Dokumen ke Google Drive');
+        if (res && res.success) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Unggah Berhasil',
+            text: res.message,
+            timer: 2000,
+            showConfirmButton: false
+          });
+          // Reset form & reload files
+          $('#form-upload-earsip')[0].reset();
+          loadAsnArchiveFiles(currentEArsipAsn.nip);
+        } else {
+          Swal.fire('Unggah Gagal', (res ? res.message : 'Terjadi kesalahan tak terduga.'), 'error');
+        }
+      })
+      .withFailureHandler(function(err) {
+        btnSubmit.prop('disabled', false).html('<i class="bi bi-cloud-arrow-up-fill me-1"></i> Unggah Dokumen ke Google Drive');
+        Swal.fire('Error Google Drive', esc(err.message || err), 'error');
+      })
+      .uploadAsnDocument(AppState.token, payload);
+  };
+
+  reader.onerror = function() {
+    btnSubmit.prop('disabled', false).html('<i class="bi bi-cloud-arrow-up-fill me-1"></i> Unggah Dokumen ke Google Drive');
+    Swal.fire('Gagal Membaca File', 'Tidak dapat membaca file lokal. Silakan coba kembali.', 'error');
+  };
+
+  reader.readAsDataURL(file);
+}
+
+/**
+ * ========================================================================
+ * FITUR AUDIT TRAIL & LOG AKTIVITAS SISTEM (KHUSUS ADMIN)
+ * ========================================================================
+ */
+
+/**
+ * ========================================================================
+ * FITUR PENCADANGAN DATABASE (GOOGLE DRIVE BACKUP)
+ * ========================================================================
+ */
+function checkAutoBackupStatus() {
+  if (!AppState.user || AppState.user.role !== 'admin') return;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (!res || !res.success) return;
+      updateAutoBackupUI(res.isEnabled);
+    })
+    .getAutoBackupStatus(AppState.token);
+}
+
+function updateAutoBackupUI(isEnabled) {
+  if (isEnabled) {
+    $('#auto-backup-status-text')
+      .removeClass('bg-secondary-subtle text-secondary bg-danger-subtle text-danger')
+      .addClass('bg-success-subtle text-success border-success-subtle')
+      .html('<i class="bi bi-check-circle-fill me-1"></i>Aktif (Setiap 01:00 WIB)');
+    $('#btn-toggle-auto-backup-label').text('Nonaktifkan Jadwal');
+    $('#btn-toggle-auto-backup')
+      .removeClass('btn-outline-primary')
+      .addClass('btn-outline-danger');
+  } else {
+    $('#auto-backup-status-text')
+      .removeClass('bg-secondary-subtle text-secondary bg-success-subtle text-success')
+      .addClass('bg-secondary-subtle text-secondary border-secondary-subtle')
+      .html('<i class="bi bi-pause-circle me-1"></i>Nonaktif');
+    $('#btn-toggle-auto-backup-label').text('Aktifkan Harian');
+    $('#btn-toggle-auto-backup')
+      .removeClass('btn-outline-danger')
+      .addClass('btn-outline-primary');
+  }
+}
+
+function handleToggleAutoBackup() {
+  const isCurrentlyActive = $('#auto-backup-status-text').text().includes('Aktif');
+  const actionText = isCurrentlyActive ? 'menonaktifkan' : 'mengaktifkan';
+  const promptText = isCurrentlyActive
+    ? 'Pencadangan database harian otomatis (01:00 WIB) akan dimatikan.'
+    : 'Sistem Google Apps Script akan otomatis membuat salinan Spreadsheet ke Google Drive setiap hari pukul 01:00 WIB.';
+
+  Swal.fire({
+    title: (isCurrentlyActive ? 'Nonaktifkan' : 'Aktifkan') + ' Backup Otomatis?',
+    text: promptText,
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: 'Ya, ' + (isCurrentlyActive ? 'Nonaktifkan' : 'Aktifkan'),
+    cancelButtonText: 'Batal'
+  }).then(result => {
+    if (result.isConfirmed) {
+      showLoading('Memperbarui konfigurasi pemicu...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          if (res && res.success) {
+            updateAutoBackupUI(res.isEnabled);
+            Swal.fire('Berhasil', res.message, 'success');
+            loadActivityLogs(true);
+          } else {
+            Swal.fire('Gagal', res ? res.message : 'Terjadi kesalahan.', 'error');
+          }
+        })
+        .withFailureHandler(function (err) {
+          hideLoading();
+          Swal.fire('Kesalahan', err.message, 'error');
+        })
+        .toggleAutoBackup(AppState.token, !isCurrentlyActive);
+    }
+  });
+}
+
+function handleManualBackup() {
+  Swal.fire({
+    title: 'Cadangkan Database Sekarang?',
+    text: 'Sistem akan menduplikasi Spreadsheet ke folder "Backup_Bank_Data_ASN" di Google Drive.',
+    icon: 'info',
+    showCancelButton: true,
+    confirmButtonText: '<i class="bi bi-cloud-arrow-down-fill me-1"></i> Mulai Pencadangan',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: getSwalTone('primary')
+  }).then(result => {
+    if (result.isConfirmed) {
+      showLoading('Membuat salinan cadangan di Google Drive...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          if (res && res.success) {
+            const rawFolderUrl = String(res.folderUrl || '').trim();
+            const safeFolderUrl = /^https:\/\/drive\.google\.com\//i.test(rawFolderUrl) ? esc(rawFolderUrl) : '';
+            Swal.fire({
+              icon: 'success',
+              title: 'Pencadangan Berhasil!',
+              html: `
+                <p class="small text-muted mb-2">${esc(res.message)}</p>
+                <div class="p-2 bg-light rounded font-monospace small mb-3 text-break">${esc(res.fileName)}</div>
+                ${safeFolderUrl ? `<a href="${safeFolderUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">
+                  <i class="bi bi-folder2-open me-1"></i> Buka Folder Backup di Drive
+                </a>` : ''}
+              `,
+              confirmButtonText: 'Selesai'
+            });
+            loadActivityLogs(true);
+          } else {
+            Swal.fire('Gagal Cadangkan', res ? res.message : 'Terjadi kegagalan.', 'error');
+          }
+        })
+        .withFailureHandler(function (err) {
+          hideLoading();
+          Swal.fire('Kesalahan Server', err.message, 'error');
+        })
+        .backupDatabaseNow(AppState.token);
+    }
+  });
+}
+
+function getLogActionBadge(aksi) {
+  aksi = String(aksi || '');
+  if (aksi.includes('HAPUS')) {
+    return `<span class="badge bg-danger-subtle text-danger border border-danger-subtle font-monospace">${esc(aksi)}</span>`;
+  }
+  if (aksi.includes('TAMBAH') || aksi === 'SETUP_DATABASE') {
+    return `<span class="badge bg-success-subtle text-success border border-success-subtle font-monospace">${esc(aksi)}</span>`;
+  }
+  if (aksi.includes('UBAH') || aksi.includes('RENAME') || aksi.includes('RESET')) {
+    return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">${esc(aksi)}</span>`;
+  }
+  if (aksi === 'LOGIN') {
+    return `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-monospace">${esc(aksi)}</span>`;
+  }
+  if (aksi.includes('IMPOR')) {
+    return `<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">${esc(aksi)}</span>`;
+  }
+  return `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle font-monospace">${esc(aksi)}</span>`;
+}
+
+function loadActivityLogs(silent) {
+  if (!AppState.user || AppState.user.role !== 'admin') return;
+  if (!silent) {
+    $('#tbody-logs').html('<tr><td colspan="6" class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat riwayat log...</td></tr>');
+  }
+
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (!res || !res.success) {
+        $('#tbody-logs').html(`<tr><td colspan="6" class="text-center text-danger py-4">${esc(res ? res.message : 'Gagal memuat log aktivitas.')}</td></tr>`);
+        return;
+      }
+      AppState.activityLogs = res.logs || [];
+      renderActivityLogs();
+    })
+    .withFailureHandler(function (err) {
+      $('#tbody-logs').html(`<tr><td colspan="6" class="text-center text-danger py-4">Terjadi kesalahan server: ${esc(err && err.message ? err.message : err)}</td></tr>`);
+    })
+    .getActivityLogs(AppState.token, 200);
+}
+
+function renderActivityLogs() {
+  const logs = AppState.activityLogs || [];
+  const search = ($('#filter-log-search').val() || '').toLowerCase().trim();
+  const actFilter = ($('#filter-log-action').val() || '').toUpperCase().trim();
+
+  const filtered = logs.filter(l => {
+    if (actFilter && !String(l.aksi || '').toUpperCase().includes(actFilter)) return false;
+    if (search) {
+      const match = (l.waktu || '').toLowerCase().includes(search) ||
+                    (l.username || '').toLowerCase().includes(search) ||
+                    (l.nama_user || '').toLowerCase().includes(search) ||
+                    (l.aksi || '').toLowerCase().includes(search) ||
+                    (l.target || '').toLowerCase().includes(search) ||
+                    (l.keterangan || '').toLowerCase().includes(search);
+      if (!match) return false;
+    }
+    return true;
+  });
+
+  $('#log-count-badge').text(filtered.length);
+
+  if (filtered.length === 0) {
+    $('#tbody-logs').html('<tr><td colspan="6" class="text-center text-muted py-4"><i class="bi bi-inbox fs-4 d-block mb-1"></i>Tidak ada riwayat aktivitas yang sesuai kriteria pencarian.</td></tr>');
+    return;
+  }
+
+  let html = '';
+  filtered.forEach((l, idx) => {
+    html += `
+      <tr>
+        <td class="text-center text-muted small">${idx + 1}</td>
+        <td class="text-nowrap small text-secondary"><i class="bi bi-clock me-1"></i>${esc(l.waktu)}</td>
+        <td>
+          <div class="fw-semibold small">${esc(l.nama_user)}</div>
+          <div class="text-muted" style="font-size: 0.72rem;">@${esc(l.username)}</div>
+        </td>
+        <td>${getLogActionBadge(l.aksi)}</td>
+        <td class="fw-medium font-monospace small">${esc(l.target)}</td>
+        <td class="small text-secondary">${esc(l.keterangan)}</td>
+      </tr>
+    `;
+  });
+  $('#tbody-logs').html(html);
+}
+
+function exportActivityLogsToExcel() {
+  const logs = AppState.activityLogs || [];
+  if (logs.length === 0) {
+    Swal.fire('Data Kosong', 'Belum ada data log aktivitas untuk diekspor.', 'info');
+    return;
+  }
+
+  const sheetRows = [
+    ['PEMERINTAH KABUPATEN LEBONG - AUDIT TRAIL & LOG AKTIVITAS SISTEM'],
+    ['Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' | Oleh: ' + (AppState.user ? AppState.user.nama_lengkap : '-')],
+    [],
+    ['No', 'ID Log', 'Waktu', 'Username', 'Nama Pengguna', 'Aksi', 'Target', 'Keterangan']
+  ];
+
+  logs.forEach((l, idx) => {
+    sheetRows.push([
+      idx + 1,
+      l.id_log,
+      l.waktu,
+      l.username,
+      l.nama_user,
+      l.aksi,
+      l.target,
+      l.keterangan
+    ]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+  ws['!cols'] = [
+    { wch: 5 },  // No
+    { wch: 38 }, // ID Log
+    { wch: 22 }, // Waktu
+    { wch: 18 }, // Username
+    { wch: 28 }, // Nama
+    { wch: 22 }, // Aksi
+    { wch: 28 }, // Target
+    { wch: 50 }  // Keterangan
+  ];
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Log_Aktivitas');
+  const out = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+  saveBlobCompat(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Log_Aktivitas_ASN_Lebong_${buildTimestampSlug()}.xlsx`);
+}
+
+function renderUsersManagementTable() {
+  let html = '';
+  AppState.usersList.forEach(u => {
+    const isSelf = AppState.user && (u.username.toLowerCase() === AppState.user.username.toLowerCase());
+    const roleBadge = u.role === 'admin'
+      ? '<span class="badge bg-warning text-dark">ADMIN</span>'
+      : (u.role === 'operator_opd'
+      ? (function () {
+          const lst = parseOpdAccessList(u.opd_list || u.opd_akses);
+          const pills = lst.length > 0
+            ? lst.map(o => '<span class="badge bg-light text-dark border me-1 mt-1" style="font-weight:500;">' + esc(o) + '</span>').join('')
+            : '<div class="small text-muted mt-1">-</div>';
+          return '<span class="badge bg-info text-dark">OPERATOR OPD (' + lst.length + ')</span><div class="d-flex flex-wrap">' + pills + '</div>';
+        })() 
+          : '<span class="badge bg-secondary-subtle text-secondary border">USER</span>');
+    const statusBadge = u.status_aktif.toLowerCase() === 'aktif'
+      ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Aktif</span>'
+      : '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Nonaktif</span>';
+
+    html += `
+      <tr>
+        <td class="font-monospace text-muted small">${esc(u.id_user)}</td>
+        <td class="fw-semibold">
+          ${esc(u.username)}
+          ${isSelf ? '<span class="badge bg-secondary ms-1" style="font-size:0.65rem;">Anda</span>' : ''}
+        </td>
+        <td>${esc(u.nama_lengkap)}</td>
+        <td>${roleBadge}</td>
+        <td>${statusBadge}</td>
+        <td class="text-center">
+          <div class="d-inline-flex gap-1">
+            <button class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-user" data-id="${esc(u.id_user)}" title="Edit / Reset Password">
+              <i class="bi bi-pencil-square"></i> Edit / Sandi
+            </button>
+            ${!isSelf ? `
+              <button class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-user" data-id="${esc(u.id_user)}" title="Hapus Akun">
+                <i class="bi bi-trash"></i>
+              </button>
+            ` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  });
+
+  $('#tbody-users').html(html || '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada data pengguna.</td></tr>');
+}
+
+/**
+ * Render Pengaturan Master Referensi Dropdown (Mendukung Enter, Auto-Scroll & Counter)
+ */
+function renderMasterRefSection(scrollToCat = null) {
+  const defaultCategories = [
+    { key: 'opd', title: 'Organisasi Perangkat Daerah (OPD)', icon: 'bi-building', isCore: true },
+    { key: 'tipe_box', title: 'Box Talenta (9-Box Matrix)', icon: 'bi-grid-3x3-gap', isCore: true },
+    { key: 'pangkat_golongan', title: 'Pangkat / Golongan Ruang', icon: 'bi-award', isCore: true },
+    { key: 'eselon', title: 'Jenjang Eselon Jabatan', icon: 'bi-diagram-3', isCore: true }
+  ];
+
+  const categories = (AppState.master && Array.isArray(AppState.master._categories) && AppState.master._categories.length)
+    ? AppState.master._categories
+    : defaultCategories;
+
+  let html = '';
+  categories.forEach(cat => {
+    const items = AppState.master[cat.key] || [];
+    const listItems = items.map(val => `
+      <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3 small">
+        <span>${esc(val)}</span>
+        <div class="d-flex gap-1">
+          <button type="button" class="btn btn-link text-primary p-0 btn-edit-master" data-cat="${cat.key}" data-val="${esc(val)}" title="Edit opsi">
+            <i class="bi bi-pencil-square"></i>
+          </button>
+          <button type="button" class="btn btn-link text-danger p-0 btn-del-master" data-cat="${cat.key}" data-val="${esc(val)}" title="Hapus opsi">
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+      </li>
+    `).join('');
+
+    const headerActions = cat.isCore
+      ? `
+        <div class="d-flex align-items-center gap-1">
+          <span class="badge bg-secondary bg-opacity-10 text-secondary border border-secondary-subtle rounded-pill">Sistem (Core)</span>
+          <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">${items.length} opsi</span>
+        </div>
+      `
+      : `
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle rounded-pill">Kustom</span>
+          <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill">${items.length} opsi</span>
+          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-category" data-cat="${cat.key}" data-title="${esc(cat.title)}" title="Edit judul kategori">
+            <i class="bi bi-pencil-square me-1"></i> Edit
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-del-category" data-cat="${cat.key}" data-title="${esc(cat.title)}" title="Hapus seluruh kartu kategori ini">
+            <i class="bi bi-trash-fill me-1"></i> Hapus Kartu
+          </button>
+        </div>
+      `;
+
+    html += `
+      <div class="col-md-6" id="card-master-${cat.key}">
+        <div class="card content-card p-3 h-100">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h6 class="fw-bold mb-0"><i class="bi ${cat.icon || 'bi-folder2'} text-primary me-1"></i> ${esc(cat.title)}</h6>
+            <div>${headerActions}</div>
+          </div>
+          <form class="form-add-master mb-3" data-cat="${cat.key}">
+            <div class="input-group input-group-sm">
+              <input type="text" class="form-control input-new-master" aria-label="Tambah item referensi ${esc(cat.title)}" placeholder="Ketik item baru lalu tekan Enter / Tambah...">
+              <button class="btn btn-primary fw-semibold" type="submit">
+                <i class="bi bi-plus-lg"></i> Tambah
+              </button>
+            </div>
+          </form>
+          <ul class="list-group list-group-flush border rounded overflow-auto" data-list-cat="${cat.key}" style="max-height: 240px;">
+            ${listItems || '<li class="list-group-item text-muted small text-center py-3">Belum ada item referensi</li>'}
+          </ul>
+        </div>
+      </div>
+    `;
+  });
+
+  const container = $('#master-cards-container');
+  container.html(html);
+
+  if (scrollToCat) {
+    const targetList = container.find(`ul[data-list-cat="${scrollToCat}"]`)[0];
+    if (targetList) {
+      targetList.scrollTop = targetList.scrollHeight;
+    }
+  }
+
+  container.find('.form-add-master').on('submit', function (e) {
+    e.preventDefault();
+    const form = $(this);
+    const cat = form.attr('data-cat');
+    const input = form.find('.input-new-master');
+    const val = input.val().trim();
+
+    if (!val) {
+      Swal.fire({ icon: 'info', title: 'Input Kosong', text: 'Silakan ketik nama item referensi terlebih dahulu.', timer: 1600, showConfirmButton: false });
+      input.trigger('focus');
+      return;
+    }
+
+    const btn = form.find('button[type="submit"]');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm"></span>');
+    showLoading('Menambahkan item referensi...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        btn.prop('disabled', false).html('<i class="bi bi-plus-lg"></i> Tambah');
+        if (!res || !res.success) {
+          Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal menyimpan referensi.', 'warning');
+          return;
+        }
+        Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1400, showConfirmButton: false });
+        if (res.master) {
+          AppState.master = res.master;
+          populateFilterDropdowns();
+          renderMasterRefSection(cat);
+        } else {
+          loadAllApplicationData(false);
+        }
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-plus-lg"></i> Tambah');
+        handleServerError(err);
+      })
+      .manageMasterRef(AppState.token, 'add', cat, val);
+  });
+
+  // Edit item referensi (rename)
+  container.find('.btn-edit-master').on('click', function () {
+    var cat = $(this).attr('data-cat');
+    var oldVal = $(this).attr('data-val');
+
+    Swal.fire({
+      title: 'Edit Item Referensi',
+      input: 'text',
+      inputLabel: 'Ubah nama item:',
+      inputValue: oldVal,
+      showCancelButton: true,
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Simpan Perubahan',
+      inputValidator: function (v) {
+        if (!v || !v.trim()) return 'Nama item tidak boleh kosong.';
+        if (v.trim() === oldVal) return 'Nama baru sama dengan nama lama.';
+      }
+    }).then(function (result) {
+      if (result.isConfirmed) {
+        var newVal = result.value.trim();
+        showLoading('Menyimpan perubahan...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res || !res.success) {
+              Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal mengubah referensi.', 'warning');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+            if (res.master) {
+              AppState.master = res.master;
+              populateFilterDropdowns();
+              renderMasterRefSection();
+            } else {
+              loadAllApplicationData(false);
+            }
+          })
+          .withFailureHandler(handleServerError)
+          .manageMasterRef(AppState.token, 'edit', cat, oldVal, newVal);
+      }
+    });
+  });
+
+  container.find('.btn-del-master').on('click', function () {
+    const cat = $(this).attr('data-cat');
+    const val = $(this).attr('data-val');
+
+    Swal.fire({
+      title: 'Hapus Opsi Referensi?',
+      text: `Hapus "${val}" dari daftar pilihan dropdown?`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Hapus'
+    }).then((r) => {
+      if (r.isConfirmed) {
+        showLoading('Memperbarui referensi...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res || !res.success) {
+              Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal menghapus referensi.', 'warning');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 1300, showConfirmButton: false });
+            if (res.master) {
+              AppState.master = res.master;
+              populateFilterDropdowns();
+              renderMasterRefSection();
+            } else {
+              loadAllApplicationData(false);
+            }
+          })
+          .withFailureHandler(handleServerError)
+          .manageMasterRef(AppState.token, 'delete', cat, val);
+      }
+    });
+  });
+
+  // Edit judul kategori kustom (rename)
+  container.find('.btn-edit-category').on('click', function () {
+    var catKey = $(this).attr('data-cat');
+    var oldTitle = $(this).attr('data-title');
+
+    Swal.fire({
+      title: 'Edit Judul Kategori',
+      input: 'text',
+      inputLabel: 'Ubah nama kategori:',
+      inputValue: oldTitle,
+      showCancelButton: true,
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Simpan',
+      inputAttributes: { maxlength: 50 },
+      inputValidator: function (v) {
+        if (!v || !v.trim()) return 'Nama kategori tidak boleh kosong.';
+        if (v.trim().length > 50) return 'Maksimal 50 karakter.';
+        if (v.trim() === oldTitle) return 'Nama baru sama dengan nama lama.';
+      }
+    }).then(function (result) {
+      if (result.isConfirmed) {
+        var newTitle = result.value.trim();
+        showLoading('Menyimpan perubahan judul...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res || !res.success) {
+              Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal mengubah judul kategori.', 'warning');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1500, showConfirmButton: false });
+            if (res.master) {
+              AppState.master = res.master;
+              populateFilterDropdowns();
+              renderMasterRefSection();
+              renderAsnTable();
+            } else {
+              loadAllApplicationData(false);
+            }
+          })
+          .withFailureHandler(handleServerError)
+          .renameMasterCategory(AppState.token, catKey, newTitle);
+      }
+    });
+  });
+
+  container.find('.btn-del-category').on('click', function () {
+    const catKey = $(this).attr('data-cat');
+    const catTitle = $(this).attr('data-title');
+
+    Swal.fire({
+      title: 'Hapus Seluruh Kartu Kategori?',
+      html: `Yakin ingin menghapus kategori <b>"${esc(catTitle)}"</b> beserta seluruh opsinya?<br><small class="text-danger">Kolom ini akan dihapus dari sheet Master_Referensi.</small>`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Ya, Hapus Kartu'
+    }).then((r) => {
+      if (r.isConfirmed) {
+        showLoading('Menghapus kategori referensi...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res || !res.success) {
+              Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal menghapus kategori.', 'warning');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Kategori Dihapus', text: res.message, timer: 1400, showConfirmButton: false });
+            if (res.master) {
+              AppState.master = res.master;
+              renderMasterRefSection();
+            } else {
+              loadAllApplicationData(false);
+            }
+          })
+          .withFailureHandler(handleServerError)
+          .deleteMasterCategory(AppState.token, catKey);
+      }
+    });
+  });
+}
+
+
+/**
+ * ========================================================================
+ * PENJADWALAN EMAIL PENGINGAT MINGGUAN, TEMPAT SAMPAH (TRASH) & RIWAYAT KARIR
+ * ========================================================================
+ */
+let currentRiwayatAsn = null;
+
+function checkAutoAlertEmailStatus() {
+  if (!AppState.user || AppState.user.role !== 'admin') return;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (!res || !res.success) return;
+      const btn = $('#btn-toggle-auto-alert');
+      btn.data('enabled', Boolean(res.isEnabled));
+      if (res.isEnabled) {
+        btn.removeClass('btn-outline-secondary').addClass('btn-success text-white');
+        $('#btn-toggle-auto-alert-label').text('Auto Mingguan: Aktif');
+      } else {
+        btn.removeClass('btn-success text-white').addClass('btn-outline-secondary');
+        $('#btn-toggle-auto-alert-label').text('Aktifkan Jadwal Mingguan');
+      }
+    })
+    .getAutoAlertEmailStatus(AppState.token);
+}
+
+function handleToggleAutoAlertEmail() {
+  const isEnabled = Boolean($('#btn-toggle-auto-alert').data('enabled'));
+  Swal.fire({
+    title: (isEnabled ? 'Nonaktifkan' : 'Aktifkan') + ' Email Pengingat Mingguan?',
+    text: isEnabled
+      ? 'Pengiriman rekap jatuh tempo otomatis tiap Senin pukul 08:00 WIB akan dihentikan.'
+      : 'Sistem akan mengirim rekap jatuh tempo Kontrak PPPK & KGB otomatis setiap Senin pukul 08:00 WIB.',
+    icon: 'question',
+    showCancelButton: true,
+    confirmButtonText: isEnabled ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+    cancelButtonText: 'Batal'
+  }).then(function (r) {
+    if (!r.isConfirmed) return;
+    showLoading('Memperbarui jadwal pengingat...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        if (res && res.success) {
+          Swal.fire('Berhasil', res.message, 'success');
+          checkAutoAlertEmailStatus();
+        } else {
+          Swal.fire('Gagal', (res && res.message) || 'Terjadi kesalahan.', 'error');
+        }
+      })
+      .withFailureHandler(handleServerError)
+      .toggleAutoAlertEmail(AppState.token, !isEnabled);
+  });
+}
+
+function openTrashModal() {
+  $('#tbody-trash-asn').html('<tr><td colspan="6" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat Tempat Sampah...</td></tr>');
+  new bootstrap.Modal(document.getElementById('modalTrashAsn')).show();
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (!res || !res.success) {
+        $('#tbody-trash-asn').html('<tr><td colspan="6" class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</td></tr>');
+        return;
+      }
+      const items = res.items || [];
+      $('#badge-trash-count').text(items.length);
+      if (items.length === 0) {
+        $('#tbody-trash-asn').html('<tr><td colspan="6" class="text-center text-muted py-4">Tempat Sampah kosong.</td></tr>');
+        return;
+      }
+      let html = '';
+      items.forEach(function (it) {
+        html += '<tr>'
+          + '<td class="font-monospace small">' + esc(it.nip) + '</td>'
+          + '<td class="fw-semibold">' + esc(it.nama) + '</td>'
+          + '<td class="small">' + esc(it.jabatan) + '<div class="text-muted">' + esc(it.opd) + '</div></td>'
+          + '<td class="small">' + esc(it.deleted_by) + '<div class="text-muted">' + esc(it.deleted_reason) + '</div></td>'
+          + '<td class="small text-nowrap">' + esc(it.deleted_at) + '</td>'
+          + '<td class="text-center text-nowrap">'
+          + '  <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 btn-restore-trash me-1" data-id="' + esc(it.id_record) + '" data-nama="' + esc(it.nama) + '"><i class="bi bi-arrow-counterclockwise me-1"></i>Pulihkan</button>'
+          + '  <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-purge-trash" data-id="' + esc(it.id_record) + '" data-nama="' + esc(it.nama) + '" title="Hapus Permanen"><i class="bi bi-x-lg"></i></button>'
+          + '</td>'
+          + '</tr>';
+      });
+      $('#tbody-trash-asn').html(html);
+    })
+    .withFailureHandler(handleServerError)
+    .getTrashAsnList(AppState.token);
+}
+
+function openRiwayatModal(asnItem) {
+  if (!asnItem || !asnItem.nip) return;
+  currentRiwayatAsn = asnItem;
+  $('#riwayat-pegawai-subtitle').text((asnItem.nama || '-') + ' — NIP ' + (asnItem.nip || '-') + ' (' + (asnItem.opd || '-') + ')');
+  $('#form-riwayat-karir')[0].reset();
+  $('#tbody-riwayat-karir').html('<tr><td colspan="4" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat riwayat karir...</td></tr>');
+  new bootstrap.Modal(document.getElementById('modalRiwayatKarir')).show();
+  loadAsnRiwayatList(asnItem.nip);
+}
+
+function loadAsnRiwayatList(nip) {
+  const isEditor = AppState.user && (AppState.user.role === 'admin' || AppState.user.role === 'operator_opd');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (!res || !res.success) {
+        $('#tbody-riwayat-karir').html('<tr><td colspan="4" class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat riwayat.') + '</td></tr>');
+        return;
+      }
+      const items = res.items || [];
+      if (items.length === 0) {
+        $('#tbody-riwayat-karir').html('<tr><td colspan="4" class="text-center text-muted py-4">Belum ada catatan riwayat karir / SK untuk pegawai ini.</td></tr>');
+        return;
+      }
+      let html = '';
+      items.forEach(function (r) {
+        html += '<tr>'
+          + '<td><span class="badge bg-primary-subtle text-primary border border-primary-subtle">' + esc(r.jenis_riwayat) + '</span></td>'
+          + '<td class="small text-nowrap"><div><b>TMT:</b> ' + esc(r.tmt || '-') + '</div><div class="text-muted">SK: ' + esc(r.tanggal_sk || '-') + '</div></td>'
+          + '<td class="small"><div class="fw-semibold font-monospace">' + esc(r.nomor_sk || 'Tanpa Nomor SK') + '</div><div>' + esc(r.uraian) + '</div><div class="text-muted" style="font-size:0.72rem;">Dicatat: ' + esc(r.dicatat_oleh || '-') + ' (' + esc(r.dicatat_pada || '-') + ')</div></td>'
+          + (isEditor ? '<td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-riwayat" data-id="' + esc(r.id_riwayat) + '"><i class="bi bi-trash"></i></button></td>' : '')
+          + '</tr>';
+      });
+      $('#tbody-riwayat-karir').html(html);
+    })
+    .withFailureHandler(handleServerError)
+    .getAsnRiwayat(AppState.token, nip);
+}
+
+$(document).ready(function () {
+  initDashboardSearch();
+  
+
+  // --- EVENT LISTENER CETAK BIODATA ASN (FASE 2) ---
+  $('#tbody-asn').on('click', '.btn-print-profile', function () {
+    const id = $(this).data('id');
+    const item = AppState.asnList.find(r => r.id_record === id);
+    if (!item) return;
+    generateAsnResumePdf(item);
+  });
+
+  $('#btn-modal-print-profile').on('click', function () {
+    const id = $('#asn-id-record').val() || $('#asn-id').val();
+    let item = AppState.asnList.find(r => r.id_record === id);
+    if (!item) {
+      const nip = $('#asn-nip').val();
+      item = AppState.asnList.find(r => r.nip === nip);
+    }
+    if (!item) {
+      // Buat objek sementara dari isian form
+      item = {
+        id_record: id || 'REC-TEMP',
+        nip: $('#asn-nip').val(),
+        nama: $('#asn-nama').val(),
+        jabatan: $('#asn-jabatan').val(),
+        pangkat_golongan: $('#asn-golongan').val(),
+        eselon: $('#asn-eselon').val(),
+        opd: $('#asn-opd').val(),
+        tipe_box: $('#asn-box').val(),
+        pendidikan: $('#asn-pendidikan').val(),
+        status_pegawai: $('#asn-status-pegawai').val(),
+        tgl_sk_cpns: $('#asn-tgl-cpns').val(),
+        tgl_sk_pns: $('#asn-tgl-pns').val(),
+        custom_fields: {}
+      };
+    }
+    generateAsnResumePdf(item);
+  });
+
+        // --- EVENT LISTENER ALERT ENGINE (FASE 1) ---
+  $('#btn-nav-alerts, #btn-open-alert-modal').on('click', function () {
+    openAlertDetailsModal();
+  });
+
+  $('#alert-filter-type, #alert-filter-urgency, #alert-filter-opd').on('change', function () {
+    renderAlertModalTable();
+  });
+
+  $('#btn-export-alerts-excel').on('click', function () {
+    exportAlertsToExcel();
+  });
+
+  $('#btn-send-alert-email').on('click', function () {
+    sendAlertEmailFromClient();
+  });
+
+  $('#tbody-alert-details').on('click', '.btn-alert-edit-asn', function () {
+    const id = $(this).data('id');
+    $('#modalAlertDetails').modal('hide');
+    const item = AppState.asnList.find(r => r.id_record === id);
+    if (!item) return;
+
+    $('#modalAsnTitle').html('<i class="bi bi-pencil-square text-warning me-2"></i>Perbarui SK &amp; Kontrak Pegawai');
+    $('#asn-id').val(item.id_record);
+    $('#asn-nip').val(item.nip).prop('readonly', false);
+    updateNipFeedback(item.nip);
+    $('#asn-nama').val(item.nama);
+    $('#asn-jabatan').val(item.jabatan);
+    $('#asn-tgl-cpns').val(item.tgl_sk_cpns || '');
+    $('#asn-tgl-pns').val(item.tgl_sk_pns || '');
+
+    populateFormDropdowns(item);
+    setTimeout(function() {
+      new bootstrap.Modal(document.getElementById('modalAsn')).show();
+    }, 350);
+  });
+
+  // 1. Panggil Logo Instansi segera saat halaman dibuka
+  loadBrandLogo();
+
+  // 2. Toggle lihat sandi login
+  $('#toggle-pwd').on('click', function () {
+    const input = $('#login-password');
+    const isPwd = input.attr('type') === 'password';
+    input.attr('type', isPwd ? 'text' : 'password');
+    $(this).attr('aria-pressed', isPwd ? 'true' : 'false');
+    $(this).find('i').toggleClass('bi-eye bi-eye-slash');
+  });
+
+  // 3. Validasi ketikan NIP hanya angka 18 digit + feedback real-time BKN
+  $('#asn-nip').on('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 18);
+    updateNipFeedback(this.value);
+  });
+
+  // 4. Pulihkan sesi bila masih aktif
+  const savedToken = SafeStore.get('ASN_TOKEN');
+  if (savedToken) {
+    AppState.token = savedToken;
+    loadAllApplicationData(true);
+  }
+
+  // 5. Login Submit
+  $('#login-form').on('submit', function (e) {
+    e.preventDefault();
+    const username = $('#login-username').val().trim();
+    const password = $('#login-password').val();
+
+    const btn = $('#btn-login');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Memverifikasi...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
+        if (!res.success) {
+          Swal.fire({ icon: 'error', title: 'Gagal Masuk', text: res.message, confirmButtonColor: getSwalTone('primary') });
+          return;
+        }
+        AppState.token = res.token;
+        AppState.user = res.user;
+        SafeStore.set('ASN_TOKEN', res.token);
+        $('#login-password').val('');
+        loadAllApplicationData(false);
+
+        // SEC-12: Peringatan & paksaan ganti password bawaan saat login awal
+        if (res.mustChangePassword) {
+          setTimeout(() => {
+            Swal.fire({
+              icon: 'warning',
+              title: 'Ganti Kata Sandi Bawaan',
+              html: 'Akun Anda terdeteksi masih menggunakan <b>kata sandi bawaan</b> (<code>admin123</code> / <code>user123</code>).<br>Demi keamanan data ASN, silakan ubah kata sandi Anda sekarang.',
+              confirmButtonText: '<i class="bi bi-key-fill me-1"></i> Buka Menu Ganti Sandi',
+              confirmButtonColor: getSwalTone('primary'),
+              allowOutsideClick: false
+            }).then(() => {
+              $('#btn-change-pwd').trigger('click');
+            });
+          }, 1200);
+        }
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
+        Swal.fire('Kesalahan Sistem', err.message, 'error');
+      })
+      .loginUser(username, password);
+  });
+
+  // 6. Navigasi SPA & Sidebar Kiri Collapsible (Desktop + Mobile Drawer)
+  function resizeActiveVisuals() {
+    setTimeout(() => {
+      if (AppState.dtInstance) {
+        try { AppState.dtInstance.columns.adjust(); } catch (e) { }
+      }
+    }, 240);
+  }
+
+  function closeMobileSidebar(restoreFocus) {
+    if ($('body').hasClass('sidebar-mobile-open')) {
+      $('body').removeClass('sidebar-mobile-open');
+      $('#btn-mobile-menu').attr('aria-expanded', 'false');
+      if (restoreFocus) {
+        $('#btn-mobile-menu').trigger('focus');
+      }
+    }
+  }
+
+  // Pulihkan preferensi lebar sidebar desktop
+  if (SafeStore.get('ASN_SIDEBAR_COLLAPSED') === '1') {
+    $('body').addClass('sidebar-collapsed');
+    $('#btn-toggle-sidebar').attr('aria-expanded', 'false');
+  }
+
+  $('#btn-toggle-sidebar').on('click', function () {
+    const willCollapse = !$('body').hasClass('sidebar-collapsed');
+    $('body').toggleClass('sidebar-collapsed', willCollapse);
+    $(this).attr('aria-expanded', willCollapse ? 'false' : 'true');
+    SafeStore.set('ASN_SIDEBAR_COLLAPSED', willCollapse ? '1' : '0');
+    resizeActiveVisuals();
+  });
+
+  $('#btn-mobile-menu').on('click', function () {
+    $('body').addClass('sidebar-mobile-open');
+    $(this).attr('aria-expanded', 'true');
+    setTimeout(() => { $('#btn-close-sidebar').trigger('focus'); }, 50);
+  });
+
+  $('#btn-close-sidebar, #sidebar-backdrop').on('click', function () {
+    closeMobileSidebar(true);
+  });
+
+  $(document).on('keydown', function (e) {
+    if (e.key === 'Escape' && $('body').hasClass('sidebar-mobile-open')) {
+      closeMobileSidebar(true);
+    }
+  });
+
+  $('[data-view-brand="view-dashboard"]').on('click', function (e) {
+    e.preventDefault();
+    $('.nav-link[data-view="view-dashboard"]').trigger('click');
+  });
+
+  $('.nav-link[data-view]').on('click', function (e) {
+    e.preventDefault();
+    const target = $(this).data('view');
+    const pageTitle = $(this).data('title') || $(this).find('.nav-label').text().trim() || 'Bank Data ASN';
+    const pageSubtitle = $(this).data('subtitle') || 'Sistem Informasi Bank Data ASN Pemerintah Kabupaten Lebong';
+
+    $('.nav-link[data-view]').removeClass('active').removeAttr('aria-current');
+    $(this).addClass('active').attr('aria-current', 'page');
+    $('.app-view').addClass('d-none');
+    $('#' + target).removeClass('d-none');
+
+    $('#topbar-view-title').text(pageTitle);
+    $('#topbar-view-subtitle').text(pageSubtitle);
+
+    if (window.innerWidth < 992) {
+      closeMobileSidebar(false);
+    }
+
+    if (target === 'view-dashboard') {
+      resizeActiveVisuals();
+    }
+    if (target === 'view-asn' && AppState.dtInstance) {
+      AppState.dtInstance.columns.adjust();
+    }
+    if (target === 'view-logs') {
+      loadActivityLogs();
+      checkAutoBackupStatus();
+    }
+  });
+
+  // 6B. Toggle Mode Tema Gelap / Terang di Top Bar
+  applyTheme(ThemeStore.get(), true);
+  $('#btn-toggle-theme').on('click', function () {
+    const current = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
+    applyTheme(current === 'dark' ? 'light' : 'dark', false);
+  });
+
+  // 7. Refresh & Logout
+  $('#btn-refresh').on('click', () => loadAllApplicationData(false));
+
+  $('#btn-logout').on('click', function () {
+    Swal.fire({
+      title: 'Keluar dari Sistem?',
+      text: 'Sesi Anda saat ini akan diakhiri.',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Ya, Keluar'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        showLoading('Mengakhiri sesi...');
+        const tokenToClear = AppState.token;
+        const keepLogo = SafeStore.get('ASN_LOGO_B64');
+        const keepSidebar = SafeStore.get('ASN_SIDEBAR_COLLAPSED');
+        const keepTheme = ThemeStore.get();
+        SafeStore.clear();
+        if (keepLogo) SafeStore.set('ASN_LOGO_B64', keepLogo);
+        if (keepSidebar) SafeStore.set('ASN_SIDEBAR_COLLAPSED', keepSidebar);
+        if (keepTheme) ThemeStore.set(keepTheme);
+
+        AppState.token = null;
+        AppState.user = null;
+        google.script.run
+          .withSuccessHandler(switchToLoginScreen)
+          .withFailureHandler(switchToLoginScreen)
+          .logoutUser(tokenToClear);
+      }
+    });
+  });
+
+  // 8. Ekspor Excel, Cetak PDF, serta Impor Massal Excel/CSV
+  $('#btn-export-excel').on('click', exportFilteredToExcel);
+
+  // Event Listener Fase 5: E-Arsip Digital Google Drive
+  $('#tbody-asn').on('click', '.btn-earsip-row', function() {
+    const id = $(this).data('id');
+    const nip = $(this).data('nip');
+    const asnItem = (AppState.asnList || []).find(x => String(x.id_record) === String(id) || String(x.nip) === String(nip));
+    if (asnItem) {
+      openEArsipModal(asnItem);
+    } else {
+      Swal.fire('Data Tidak Ditemukan', 'Record ASN tidak ditemukan di memori.', 'error');
+    }
+  });
+
+  $('#btn-modal-open-earsip').on('click', function() {
+    const nip = $('#asn-nip').val();
+    const asnItem = (AppState.asnList || []).find(x => String(x.nip) === String(nip));
+    if (asnItem) {
+      $('#modalAsn').modal('hide');
+      openEArsipModal(asnItem);
+    } else {
+      Swal.fire('Data Belum Disimpan', 'Simpan data ASN terlebih dahulu sebelum mengelola E-Arsip.', 'info');
+    }
+  });
+
+  $('#btn-refresh-earsip').on('click', function() {
+    if (currentEArsipAsn && currentEArsipAsn.nip) {
+      loadAsnArchiveFiles(currentEArsipAsn.nip);
+    }
+  });
+
+  $('#form-upload-earsip').on('submit', handleEArsipUpload);
+
+  $('#tbody-earsip-files').on('click', '.btn-delete-earsip', function() {
+    const idArsip = $(this).data('id');
+    const fileName = $(this).data('name');
+
+    Swal.fire({
+      title: 'Hapus Berkas Digital?',
+      html: 'Anda yakin ingin menghapus berkas <b>' + esc(fileName) + '</b> dari Google Drive?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      cancelButtonColor: getSwalTone('cancel'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      confirmButtonText: 'Ya, Hapus',
+      cancelButtonText: 'Batal'
+    }).then(result => {
+      if (result.isConfirmed) {
+        Swal.fire({
+          title: 'Menghapus Berkas...',
+          allowOutsideClick: false,
+          didOpen: () => { Swal.showLoading(); }
+        });
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            if (res && res.success) {
+              Swal.fire({
+                icon: 'success',
+                title: 'Terhapus',
+                text: res.message,
+                timer: 1800,
+                showConfirmButton: false
+              });
+              if (currentEArsipAsn) loadAsnArchiveFiles(currentEArsipAsn.nip);
+            } else {
+              Swal.fire('Gagal', (res ? res.message : 'Gagal menghapus berkas.'), 'error');
+            }
+          })
+          .withFailureHandler(function(err) {
+            Swal.fire('Error', esc(err.message || err), 'error');
+          })
+          .deleteAsnDocument(AppState.token, idArsip);
+      }
+    });
+  });
+
+
+  // Event Listener Fase 4: Format SIASN BKN Export
+  $('#btn-export-siasn-xlsx').on('click', function() {
+    exportSiasnNominative('xlsx');
+  });
+
+  $('#btn-export-siasn-csv').on('click', function() {
+    exportSiasnNominative('csv');
+  });
+
+  $('#btn-quick-export-siasn-xlsx').on('click', function() {
+    $('#modalSiasnGuide').modal('hide');
+    exportSiasnNominative('xlsx');
+  });
+
+  $('#btn-preview-siasn-format').on('click', function() {
+    $('#modalSiasnGuide').modal('show');
+  });
+
+  $('#btn-export-pdf').on('click', exportFilteredToPdf);
+  $('#btn-open-import').on('click', openImportAsnModal);
+  $('#btn-download-template').on('click', downloadAsnImportTemplate);
+  $('#import-file-input').on('change', handleImportFileSelect);
+  $('#btn-process-import').on('click', executeBulkAsnImport);
+
+  // 9. Filter Tabel ASN, Active Filter Chips & Dashboard Slicer
+  function setAdvancedFilterExpanded(isExpanded) {
+    const panel = $('#asn-advanced-filters');
+    const btn = $('#btn-toggle-adv-filter');
+    panel.toggleClass('d-none', !isExpanded);
+    btn.attr('aria-expanded', isExpanded ? 'true' : 'false');
+  }
+
+  function renderActiveFilterChips() {
+    const filterDefs = [
+      { id: '#filter-opd', label: 'OPD', advanced: false },
+      { id: '#filter-status', label: 'Status', advanced: false },
+      { id: '#filter-golongan', label: 'Golongan', advanced: false },
+      { id: '#filter-box', label: 'Box Talenta', advanced: false },
+      { id: '#filter-eselon', label: 'Eselon', advanced: true },
+      { id: '#filter-pendidikan', label: 'Pendidikan', advanced: true },
+      { id: '#filter-gender', label: 'Gender', advanced: true },
+      { id: '#filter-mkg', label: 'MKG', advanced: true }
+    ];
+
+    const activeChips = [];
+    let advCount = 0;
+
+    filterDefs.forEach(def => {
+      const el = document.querySelector(def.id);
+      if (!el) return;
+      const val = el.value;
+      if (!val) return;
+      if (def.advanced) advCount++;
+      const selectedOpt = el.options[el.selectedIndex];
+      const textVal = selectedOpt ? selectedOpt.textContent.trim() : val;
+      activeChips.push({ selector: def.id, label: def.label, display: textVal });
+    });
+
+    const advBadge = $('#adv-filter-count');
+    if (advCount > 0) {
+      advBadge.text(advCount).removeClass('d-none');
+    } else {
+      advBadge.text('0').addClass('d-none');
+    }
+
+    const bar = $('#asn-active-filter-chips');
+    if (activeChips.length === 0) {
+      bar.empty().addClass('d-none');
+      return;
+    }
+
+    let chipsHtml = '<span class="small fw-semibold me-1" style="color: var(--ink-secondary);">Filter aktif:</span>';
+    activeChips.forEach(chip => {
+      chipsHtml += '<span class="filter-chip">'
+        + '<span>' + esc(chip.label) + ': ' + esc(chip.display) + '</span>'
+        + '<button type="button" class="filter-chip-remove" data-clear-filter="' + esc(chip.selector) + '" aria-label="Hapus filter ' + esc(chip.label) + '">'
+        + '<i class="bi bi-x" aria-hidden="true"></i>'
+        + '</button>'
+        + '</span>';
+    });
+    if (activeChips.length >= 2) {
+      chipsHtml += '<button type="button" class="btn btn-link btn-sm p-0 ms-1 text-decoration-none fw-semibold" id="btn-clear-all-chips" style="font-size: 0.76rem;">Hapus semua</button>';
+    }
+    bar.html(chipsHtml).removeClass('d-none');
+  }
+  window.renderActiveFilterChips = renderActiveFilterChips;
+
+  $('#btn-toggle-adv-filter').on('click', function () {
+    const isClosed = $('#asn-advanced-filters').hasClass('d-none');
+    setAdvancedFilterExpanded(isClosed);
+  });
+
+  $('#asn-active-filter-chips').on('click', '.filter-chip-remove', function () {
+    const selector = $(this).attr('data-clear-filter');
+    if (selector) {
+      $(selector).val('').trigger('change');
+    }
+  });
+
+  $('#asn-active-filter-chips').on('click', '#btn-clear-all-chips', function () {
+    $('#btn-reset-filter').trigger('click');
+  });
+
+  $('#filter-opd, #filter-golongan, #filter-eselon, #filter-box, #filter-pendidikan, #filter-status').on('change', function () {
+    renderActiveFilterChips();
+    if (AppState.dtInstance) AppState.dtInstance.draw();
+  });
+
+  $('#asn-status-pegawai').on('change', function () {
+    updateFormSkLabels($(this).val());
+  });
+
+  $('#dash-filter-opd').on('change', function () {
+    renderDashboard();
+  });
+
+  $('#btn-toggle-opd-mode').on('click', function () {
+    const current = $(this).attr('data-mode') === 'all' ? 'all' : 'top';
+    const next = current === 'top' ? 'all' : 'top';
+    $(this).attr('data-mode', next).text(next === 'all' ? 'Top 8 OPD' : 'Lihat Semua');
+    renderDashboard();
+  });
+
+  $('#btn-toggle-gol-mode').on('click', function () {
+    const current = $(this).attr('data-mode') === 'detail' ? 'detail' : 'group';
+    const next = current === 'group' ? 'detail' : 'group';
+    $(this).attr('data-mode', next).text(next === 'detail' ? 'Per Rumpun' : 'Detail Golongan');
+    renderDashboard();
+  });
+
+  $('#filter-gender, #filter-mkg').on('change', function () {
+    renderActiveFilterChips();
+    if (AppState.dtInstance) AppState.dtInstance.draw();
+  });
+
+  $('#btn-reset-filter').on('click', function () {
+    $('#filter-opd, #filter-golongan, #filter-eselon, #filter-box, #filter-pendidikan, #filter-status, #filter-gender, #filter-mkg').val('');
+    renderActiveFilterChips();
+    if (AppState.dtInstance) AppState.dtInstance.search('').draw();
+  });
+
+  // 9B. Interaksi Bento KPI Dashboard & Shortcut Pencarian Topbar (Ctrl+K / /)
+  function focusDashboardQuickSearch() {
+    if ($('#app-section').hasClass('d-none')) return;
+    if ($('#view-dashboard').hasClass('d-none')) {
+      $('.nav-link[data-view="view-dashboard"]').trigger('click');
+    }
+    setTimeout(() => {
+      const inp = document.getElementById('dash-search-nip');
+      if (inp) {
+        inp.focus();
+        inp.select();
+      }
+    }, 40);
+  }
+
+  $('#btn-topbar-search').on('click', focusDashboardQuickSearch);
+
+  $(document).on('keydown', function (e) {
+    if ($('#app-section').hasClass('d-none')) return;
+    const isCtrlK = (e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k';
+    if (isCtrlK) {
+      e.preventDefault();
+      focusDashboardQuickSearch();
+      return;
+    }
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const isEditable = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+    if (e.key === '/' && !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      focusDashboardQuickSearch();
+      return;
+    }
+    if (e.key === 'Escape' && document.activeElement && document.activeElement.id === 'dash-search-nip') {
+      $('#dash-search-results').addClass('d-none');
+    }
+  });
+
+  function handleDashboardKpiAction(action) {
+    const selectedDashOpd = $('#dash-filter-opd').val() || '';
+    if (action === 'pensiun') {
+      const el = document.getElementById('panel-pensiun-card');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (action === 'box') {
+      const el = document.getElementById('chart-box');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    // Aksi tabel: pindah ke Data ASN dan terapkan filter terkait
+    $('#filter-opd, #filter-golongan, #filter-eselon, #filter-box, #filter-pendidikan, #filter-status, #filter-gender, #filter-mkg').val('');
+    if (selectedDashOpd) {
+      $('#filter-opd').val(selectedDashOpd);
+    }
+
+    const selectMatchingOption = (selector, keyword) => {
+      const sel = document.querySelector(selector);
+      if (!sel) return;
+      const opts = Array.from(sel.options).map(o => o.value).filter(Boolean);
+      const exact = opts.find(v => v.toUpperCase() === keyword.toUpperCase());
+      const partial = exact || opts.find(v => v.toUpperCase().includes(keyword.toUpperCase()));
+      if (partial) $(selector).val(partial);
+    };
+
+    if (action === 'pns') {
+      selectMatchingOption('#filter-status', 'PNS');
+    } else if (action === 'pppk') {
+      selectMatchingOption('#filter-status', 'PPPK');
+    } else if (action === 'struktural') {
+      $('#filter-eselon').val('__STRUKTURAL__');
+      setAdvancedFilterExpanded(true);
+    }
+
+    $('.nav-link[data-view="view-asn"]').trigger('click');
+    renderActiveFilterChips();
+    if (AppState.dtInstance) {
+      AppState.dtInstance.search('').draw();
+    }
+  }
+
+  $('#view-dashboard').on('click', '[data-kpi-action]', function () {
+    handleDashboardKpiAction($(this).attr('data-kpi-action'));
+  });
+
+  $('#view-dashboard').on('keydown', '[data-kpi-action]', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleDashboardKpiAction($(this).attr('data-kpi-action'));
+    }
+  });
+
+  // Update Realtime MKG di modal ASN saat NIP / TMT berubah
+  $('#asn-nip, #asn-tgl-cpns, #asn-status-pegawai').on('input change', function () {
+    updateRealtimeMkgDisplay();
+  });
+
+  // 10. CRUD Data ASN (Admin)
+  $('#btn-add-asn').on('click', function () {
+    $('#form-asn')[0].reset();
+    $('#asn-id').val('');
+    $('#asn-nip').prop('readonly', false);
+    $('#modalAsnTitle').text('Tambah Data ASN Baru');
+    updateNipFeedback('');
+    populateFormDropdowns();
+    new bootstrap.Modal(document.getElementById('modalAsn')).show();
+  });
+
+  $('#form-asn').on('submit', function (e) {
+    e.preventDefault();
+
+    const nipVal = $('#asn-nip').val().trim();
+    const nipCheck = validateNipBkn(nipVal);
+    if (!nipCheck.valid) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Format NIP Tidak Valid',
+        text: nipCheck.message,
+        confirmButtonColor: getSwalTone('primary')
+      });
+      $('#asn-nip').focus();
+      return;
+    }
+
+    const customPayload = {};
+    $('#asn-custom-fields-container .input-custom-field').each(function () {
+      const k = $(this).attr('data-cat-key');
+      if (k) customPayload[k] = $(this).val() || '';
+    });
+
+    const payload = {
+      id_record: $('#asn-id').val(),
+      nip: $('#asn-nip').val().trim(),
+      nama: $('#asn-nama').val().trim(),
+      jabatan: $('#asn-jabatan').val().trim(),
+      opd: $('#asn-opd').val(),
+      pangkat_golongan: $('#asn-golongan').val(),
+      eselon: $('#asn-eselon').val(),
+      tipe_box: $('#asn-box').val(),
+      pendidikan: $('#asn-pendidikan').val() || '',
+      status_pegawai: $('#asn-status-pegawai').val() || '',
+      tgl_sk_cpns: $('#asn-tgl-cpns').val() || '',
+      tgl_sk_pns: $('#asn-tgl-pns').val() || '',
+      custom_fields: customPayload
+    };
+
+    const btn = $('#btn-save-asn');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');
+        if (!res.success) {
+          Swal.fire('Validasi Gagal', res.message, 'warning');
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('modalAsn')).hide();
+        Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1600, showConfirmButton: false });
+        loadAllApplicationData(false);
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');
+        handleServerError(err);
+      })
+      .saveAsnData(AppState.token, payload);
+  });
+
+  $('#tbody-asn').on('click', '.btn-edit-row', function () {
+    const id = $(this).data('id');
+    const item = AppState.asnList.find(r => r.id_record === id);
+    if (!item) return;
+
+    $('#modalAsnTitle').text('Perbarui Data ASN');
+    $('#asn-id').val(item.id_record);
+    $('#asn-nip').val(item.nip);
+    updateNipFeedback(item.nip);
+    $('#asn-nama').val(item.nama);
+    $('#asn-jabatan').val(item.jabatan);
+    $('#asn-tgl-cpns').val(item.tgl_sk_cpns || '');
+    $('#asn-tgl-pns').val(item.tgl_sk_pns || '');
+
+    populateFormDropdowns(item);
+    new bootstrap.Modal(document.getElementById('modalAsn')).show();
+  });
+
+  $('#tbody-asn').on('click', '.btn-delete-row', function () {
+    const id = $(this).data('id');
+    const item = AppState.asnList.find(r => r.id_record === id);
+    if (!item) return;
+
+    Swal.fire({
+      title: 'Hapus Data ASN?',
+      html: `Data atas nama <b>${esc(item.nama)}</b> (NIP: ${esc(item.nip)}) akan dihapus permanen dari Spreadsheet.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Ya, Hapus Permanen'
+    }).then((result) => {
+      if (result.isConfirmed) {
+        showLoading('Menghapus data...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res.success) {
+              Swal.fire('Gagal', res.message, 'error');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 1500, showConfirmButton: false });
+            loadAllApplicationData(false);
+          })
+          .withFailureHandler(handleServerError)
+          .deleteAsnData(AppState.token, id);
+      }
+    });
+  });
+
+  // 10B. Multiple Delete - Checkbox handlers
+  $('#table-asn').on('change', '#cb-select-all-asn', function () {
+    var isChecked = this.checked;
+    $('#table-asn tbody .cb-row-asn').each(function () {
+      this.checked = isChecked;
+    });
+    updateBulkDeleteState();
+  });
+
+  $('#table-asn').on('change', '.cb-row-asn', function () {
+    var total = $('#table-asn tbody .cb-row-asn').length;
+    var checked = $('#table-asn tbody .cb-row-asn:checked').length;
+    $('#cb-select-all-asn').prop('checked', total > 0 && checked === total);
+    updateBulkDeleteState();
+  });
+
+  $('#btn-bulk-delete').on('click', function () {
+    var selectedIds = [];
+    $('#table-asn tbody .cb-row-asn:checked').each(function () {
+      selectedIds.push($(this).val());
+    });
+    if (selectedIds.length === 0) return;
+
+    Swal.fire({
+      title: 'Hapus ' + selectedIds.length + ' Data ASN?',
+      html: '<b>' + selectedIds.length + '</b> data yang dipilih akan dihapus permanen dari Spreadsheet.<br><small class="text-danger">Tindakan ini tidak dapat dibatalkan!</small>',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Ya, Hapus Semua (' + selectedIds.length + ')'
+    }).then(function (result) {
+      if (result.isConfirmed) {
+        showLoading('Menghapus ' + selectedIds.length + ' data...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res.success) {
+              Swal.fire('Gagal', res.message, 'error');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 2000, showConfirmButton: false });
+            loadAllApplicationData(false);
+          })
+          .withFailureHandler(handleServerError)
+          .bulkDeleteAsnData(AppState.token, selectedIds);
+      }
+    });
+  });
+
+  // 11. Ganti Password Mandiri (Semua Pengguna)
+  $('#btn-change-pwd').on('click', function () {
+    $('#form-own-password')[0].reset();
+    new bootstrap.Modal(document.getElementById('modalOwnPassword')).show();
+  });
+
+  $('#form-own-password').on('submit', function (e) {
+    e.preventDefault();
+    const oldPwd = $('#own-old-pwd').val();
+    const newPwd = $('#own-new-pwd').val();
+    const confirmPwd = $('#own-confirm-pwd').val();
+
+    if (newPwd !== confirmPwd) {
+      Swal.fire('Konfirmasi Tidak Cocok', 'Ketikan konfirmasi password baru tidak sama.', 'warning');
+      return;
+    }
+
+    const btn = $('#btn-save-own-pwd');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Memproses...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1"></i> Perbarui Password');
+        if (!res.success) {
+          Swal.fire('Gagal', res.message, 'warning');
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('modalOwnPassword')).hide();
+        Swal.fire('Berhasil', res.message, 'success');
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1"></i> Perbarui Password');
+        handleServerError(err);
+      })
+      .changeOwnPassword(AppState.token, oldPwd, newPwd);
+  });
+
+  // 12. Manajemen Akun Pengguna & Reset Password (Admin — Multi-OPD Eksklusif)
+  function updateSelectedOpdCounter() {
+    const cnt = $('#usr-opd-checklist input[type="checkbox"]:checked').length;
+    $('#usr-opd-count').text(cnt + ' OPD dipilih');
+  }
+
+  function populateUserOpdChecklist(selectedRaw, editingUserId) {
+    const opds = (AppState.master && AppState.master.opd) || [];
+    const selectedSet = {};
+    parseOpdAccessList(selectedRaw).forEach(o => { selectedSet[o.toLowerCase()] = true; });
+
+    // Petakan OPD yang sedang dipegang oleh operator aktif lain (aturan eksklusif 1 OPD = 1 Operator)
+    const heldByOther = {};
+    (AppState.usersList || []).forEach(u => {
+      if (editingUserId && u.id_user === editingUserId) return;
+      if (u.role !== 'operator_opd' || String(u.status_aktif || '').toLowerCase() !== 'aktif') return;
+      parseOpdAccessList(u.opd_list || u.opd_akses).forEach(o => {
+        heldByOther[o.toLowerCase()] = u.nama_lengkap || u.username;
+      });
+    });
+
+    if (opds.length === 0) {
+      $('#usr-opd-checklist').html('<div class="small text-muted py-2 text-center">Belum ada daftar OPD di Master Data.</div>');
+      updateSelectedOpdCounter();
+      return;
+    }
+
+    let html = '';
+    opds.forEach((o, idx) => {
+      const k = o.toLowerCase();
+      const isChecked = Boolean(selectedSet[k]);
+      const holder = heldByOther[k];
+      const isLocked = Boolean(holder && !isChecked);
+      const cid = 'chk-usr-opd-' + idx;
+      html += `<div class="form-check py-1 border-bottom border-light-subtle usr-opd-item" data-opd-text="${esc(k)}">
+        <input class="form-check-input usr-opd-cb" type="checkbox" value="${esc(o)}" id="${cid}" ${isChecked ? 'checked' : ''} ${isLocked ? 'disabled' : ''}>
+        <label class="form-check-label small ${isLocked ? 'text-muted' : ''}" for="${cid}">
+          ${esc(o)}
+          ${holder ? `<span class="badge bg-secondary bg-opacity-10 text-secondary ms-1">Dipegang: ${esc(holder)}</span>` : ''}
+        </label>
+      </div>`;
+    });
+    $('#usr-opd-checklist').html(html);
+    $('#usr-opd-search').val('');
+    updateSelectedOpdCounter();
+  }
+
+  function syncUserOpdFieldVisibility() {
+    const isOp = $('#usr-role').val() === 'operator_opd';
+    $('#usr-opd-wrapper').toggleClass('d-none', !isOp);
+  }
+
+  $('#usr-role').on('change', syncUserOpdFieldVisibility);
+  $('#usr-opd-checklist').on('change', '.usr-opd-cb', updateSelectedOpdCounter);
+  $('#usr-opd-search').on('input', function () {
+    const q = $(this).val().trim().toLowerCase();
+    $('#usr-opd-checklist .usr-opd-item').each(function () {
+      const text = String($(this).data('opd-text') || '');
+      $(this).toggleClass('d-none', Boolean(q && !text.includes(q)));
+    });
+  });
+
+  function openAddUserModal(preselectOpd) {
+    $('#form-user-account')[0].reset();
+    $('#usr-id').val('');
+    populateUserOpdChecklist(preselectOpd ? [preselectOpd] : [], '');
+    $('#usr-role').val(preselectOpd ? 'operator_opd' : 'user').prop('disabled', false);
+    syncUserOpdFieldVisibility();
+    $('#usr-status').val('Aktif').prop('disabled', false);
+    $('#usr-password').prop('required', true);
+    $('#usr-pwd-label').html('Password Awal <span class="text-danger">*</span>');
+    $('#usr-pwd-hint').text('Wajib diisi minimal 6 karakter.');
+    $('#modalUserTitle').text(preselectOpd ? 'Tugaskan Operator OPD Baru' : 'Tambah Pengguna Baru');
+    new bootstrap.Modal(document.getElementById('modalUserAccount')).show();
+  }
+
+  function openEditUserModal(id) {
+    const u = (AppState.usersList || []).find(item => item.id_user === id);
+    if (!u) return;
+
+    const isSelf = AppState.user && (u.username.toLowerCase() === AppState.user.username.toLowerCase());
+
+    $('#form-user-account')[0].reset();
+    $('#usr-id').val(u.id_user);
+    $('#usr-username').val(u.username);
+    $('#usr-nama').val(u.nama_lengkap);
+    populateUserOpdChecklist(u.opd_list || u.opd_akses || '', u.id_user);
+    $('#usr-role').val(u.role).prop('disabled', isSelf);
+    syncUserOpdFieldVisibility();
+    $('#usr-status').val(u.status_aktif).prop('disabled', isSelf);
+    $('#usr-password').prop('required', false).val('');
+    $('#usr-pwd-label').text('Reset Password (Opsional)');
+    $('#usr-pwd-hint').text('Kosongkan jika tidak ingin mengubah password pengguna ini.');
+    $('#modalUserTitle').text('Edit Akun / Reset Password Pengguna');
+    new bootstrap.Modal(document.getElementById('modalUserAccount')).show();
+  }
+
+  $('#btn-add-user').on('click', function () { openAddUserModal(''); });
+
+  $('#tbody-users').on('click', '.btn-edit-user', function () {
+    openEditUserModal($(this).data('id'));
+  });
+
+  $('#form-user-account').on('submit', function (e) {
+    e.preventDefault();
+    const selectedOpds = [];
+    if ($('#usr-role').val() === 'operator_opd') {
+      $('#usr-opd-checklist .usr-opd-cb:checked').each(function () {
+        selectedOpds.push($(this).val());
+      });
+      if (selectedOpds.length === 0) {
+        Swal.fire('Validasi Gagal', 'Untuk peran Operator OPD, pilih minimal 1 unit kerja (OPD).', 'warning');
+        return;
+      }
+    }
+    const payload = {
+      id_user: $('#usr-id').val(),
+      username: $('#usr-username').val().trim(),
+      nama_lengkap: $('#usr-nama').val().trim(),
+      role: $('#usr-role').val(),
+      opd_akses: selectedOpds.join(' || '),
+      opd_list: selectedOpds,
+      status_aktif: $('#usr-status').val(),
+      password: $('#usr-password').val()
+    };
+
+    const btn = $('#btn-save-user');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Akun');
+        if (!res.success) {
+          Swal.fire('Validasi Gagal', res.message, 'warning');
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('modalUserAccount')).hide();
+        Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1600, showConfirmButton: false });
+        loadAllApplicationData(false);
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Akun');
+        handleServerError(err);
+      })
+      .saveUserAccount(AppState.token, payload);
+  });
+
+  $('#tbody-users').on('click', '.btn-delete-user', function () {
+    const id = $(this).data('id');
+    const u = AppState.usersList.find(item => item.id_user === id);
+    if (!u) return;
+
+    Swal.fire({
+      title: 'Hapus Akun Pengguna?',
+      html: `Akun <b>${esc(u.username)}</b> (${esc(u.nama_lengkap)}) tidak akan bisa login lagi.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      cancelButtonText: 'Batal',
+      confirmButtonText: 'Ya, Hapus Akun'
+    }).then((r) => {
+      if (r.isConfirmed) {
+        showLoading('Menghapus akun...');
+        google.script.run
+          .withSuccessHandler(function (res) {
+            hideLoading();
+            if (!res.success) {
+              Swal.fire('Ditolak', res.message, 'warning');
+              return;
+            }
+            Swal.fire({ icon: 'success', title: 'Terhapus', text: res.message, timer: 1500, showConfirmButton: false });
+            loadAllApplicationData(false);
+          })
+          .withFailureHandler(handleServerError)
+          .deleteUserAccount(AppState.token, id);
+      }
+    });
+  });
+
+  // 13. Tambah Kategori Master Referensi Baru (Khusus Admin)
+  $('#btn-open-add-category').on('click', function () {
+    $('#form-add-category')[0].reset();
+    new bootstrap.Modal(document.getElementById('modalAddMasterCategory')).show();
+  });
+
+  $('#form-add-category').on('submit', function (e) {
+    e.preventDefault();
+    const title = $('#cat-title-input').val().trim();
+    const icon = $('#cat-icon-select').val() || 'bi-folder2';
+
+    if (!title) {
+      Swal.fire('Input Kosong', 'Silakan ketik judul kategori referensi baru.', 'info');
+      return;
+    }
+
+    const btn = $('#btn-save-category');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Membuat...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Buat Kategori Sekarang');
+        if (!res || !res.success) {
+          Swal.fire('Gagal', (res && res.message) ? res.message : 'Gagal membuat kategori baru.', 'warning');
+          return;
+        }
+        bootstrap.Modal.getInstance(document.getElementById('modalAddMasterCategory')).hide();
+        Swal.fire({ icon: 'success', title: 'Kategori Berhasil Dibuat', text: res.message, timer: 1600, showConfirmButton: false });
+        if (res.master) {
+          AppState.master = res.master;
+          renderMasterRefSection();
+        } else {
+          loadAllApplicationData(false);
+        }
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Buat Kategori Sekarang');
+        handleServerError(err);
+      })
+      .addMasterCategory(AppState.token, title, icon);
+  });
+
+  // 14. Event Listener Audit Trail (Log Aktivitas) & Pencadangan Google Drive
+  $('#btn-refresh-logs').on('click', function () {
+    loadActivityLogs(false);
+    checkAutoBackupStatus();
+  });
+  $('#btn-export-logs').on('click', exportActivityLogsToExcel);
+  $('#btn-toggle-auto-backup').on('click', handleToggleAutoBackup);
+  $('#btn-backup-now').on('click', handleManualBackup);
+  $('#filter-log-search').on('input', renderActivityLogs);
+  $('#filter-log-action').on('change', renderActivityLogs);
+
+  // 15. Event Listener Auto Alert Email, Trash (Soft Delete) & Riwayat Karir
+  $('#btn-toggle-auto-alert').on('click', handleToggleAutoAlertEmail);
+  $('#btn-open-trash').on('click', openTrashModal);
+
+  $('#tbody-trash-asn').on('click', '.btn-restore-trash', function () {
+    const id = $(this).data('id');
+    const nama = $(this).data('nama');
+    showLoading('Memulihkan data ' + nama + '...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        if (res && res.success) {
+          Swal.fire({ icon: 'success', title: 'Dipulihkan', text: res.message, timer: 1600, showConfirmButton: false });
+          openTrashModal();
+          loadAllApplicationData(false);
+        } else {
+          Swal.fire('Gagal', (res && res.message) || 'Tidak dapat memulihkan data.', 'warning');
+        }
+      })
+      .withFailureHandler(handleServerError)
+      .restoreAsnFromTrash(AppState.token, id);
+  });
+
+  $('#tbody-trash-asn').on('click', '.btn-purge-trash', function () {
+    const id = $(this).data('id');
+    const nama = $(this).data('nama');
+    Swal.fire({
+      title: 'Hapus Permanen?',
+      html: 'Data <b>' + esc(nama) + '</b> akan dihapus permanen dari Tempat Sampah dan tidak bisa dikembalikan.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      confirmButtonText: 'Ya, Hapus Permanen',
+      cancelButtonText: 'Batal'
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      showLoading('Menghapus permanen...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          if (res && res.success) {
+            openTrashModal();
+          } else {
+            Swal.fire('Gagal', (res && res.message) || 'Gagal menghapus.', 'error');
+          }
+        })
+        .withFailureHandler(handleServerError)
+        .permanentDeleteTrashAsn(AppState.token, id);
+    });
+  });
+
+  $('#tbody-asn').on('click', '.btn-riwayat-row', function () {
+    const id = $(this).data('id');
+    const nip = $(this).data('nip');
+    const item = (AppState.asnList || []).find(x => String(x.id_record) === String(id) || String(x.nip) === String(nip));
+    if (item) openRiwayatModal(item);
+  });
+
+  $('#btn-modal-open-riwayat').on('click', function () {
+    const nip = $('#asn-nip').val();
+    const item = (AppState.asnList || []).find(x => String(x.nip) === String(nip));
+    if (item) {
+      $('#modalAsn').modal('hide');
+      openRiwayatModal(item);
+    } else {
+      Swal.fire('Data Belum Disimpan', 'Simpan data ASN terlebih dahulu sebelum mencatat riwayat karir.', 'info');
+    }
+  });
+
+  $('#btn-dash-modal-open-riwayat').on('click', function () {
+    if (typeof currentDashProfileAsn !== 'undefined' && currentDashProfileAsn) {
+      $('#modalDashboardAsnProfile').modal('hide');
+      openRiwayatModal(currentDashProfileAsn);
+    }
+  });
+
+  $('#form-riwayat-karir').on('submit', function (e) {
+    e.preventDefault();
+    if (!currentRiwayatAsn) return;
+    const btn = $('#btn-save-riwayat');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Catatan Riwayat');
+        if (res && res.success) {
+          $('#form-riwayat-karir')[0].reset();
+          loadAsnRiwayatList(currentRiwayatAsn.nip);
+        } else {
+          Swal.fire('Gagal', (res && res.message) || 'Gagal menyimpan riwayat.', 'warning');
+        }
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Catatan Riwayat');
+        handleServerError(err);
+      })
+      .saveAsnRiwayat(AppState.token, {
+        nip: currentRiwayatAsn.nip,
+        nama_pegawai: currentRiwayatAsn.nama,
+        jenis_riwayat: $('#rwy-jenis').val(),
+        nomor_sk: $('#rwy-nomor-sk').val().trim(),
+        tanggal_sk: $('#rwy-tgl-sk').val(),
+        tmt: $('#rwy-tmt').val(),
+        uraian: $('#rwy-uraian').val().trim()
+      });
+  });
+
+  $('#tbody-riwayat-karir').on('click', '.btn-delete-riwayat', function () {
+    const idRwy = $(this).data('id');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (res && res.success && currentRiwayatAsn) {
+          loadAsnRiwayatList(currentRiwayatAsn.nip);
+        } else {
+          Swal.fire('Gagal', (res && res.message) || 'Gagal menghapus riwayat.', 'error');
+        }
+      })
+      .withFailureHandler(handleServerError)
+      .deleteAsnRiwayat(AppState.token, idRwy);
+  });
+
+  // 18. Event Listener Modal Pemetaan Operator OPD (Admin) & Banner Impor Operator OPD
+  $('#btn-open-opd-mapping').on('click', function () {
+    currentOpdMapFilter = 'all';
+    $('.btn-opd-map-filter').removeClass('active btn-primary').addClass('btn-outline-secondary');
+    $('.btn-opd-map-filter[data-filter="all"]').addClass('active btn-primary').removeClass('btn-outline-secondary');
+    $('#opd-map-search').val('');
+    renderOpdMappingModal('all', '');
+    new bootstrap.Modal(document.getElementById('modalOpdMapping')).show();
+  });
+
+  $('.btn-opd-map-filter').on('click', function () {
+    const f = $(this).data('filter');
+    $('.btn-opd-map-filter').removeClass('active btn-primary').addClass('btn-outline-secondary');
+    $(this).addClass('active btn-primary').removeClass('btn-outline-secondary');
+    renderOpdMappingModal(f);
+  });
+
+  $('#opd-map-search').on('input', function () {
+    renderOpdMappingModal(currentOpdMapFilter, $(this).val());
+  });
+
+  $('#tbody-opd-mapping').on('click', '.btn-opd-map-action', function () {
+    const mode = $(this).data('mode');
+    const userId = $(this).data('user-id');
+    const opd = $(this).data('opd');
+    const mapInst = bootstrap.Modal.getInstance(document.getElementById('modalOpdMapping'));
+    if (mapInst) mapInst.hide();
+    setTimeout(function () {
+      if (mode === 'edit' && userId) {
+        openEditUserModal(userId);
+      } else {
+        openAddUserModal(opd);
+      }
+    }, 220);
+  });
+
+  $('#modalImportAsn').on('show.bs.modal', function () {
+    const isOp = AppState.user && AppState.user.role === 'operator_opd';
+    const opList = isOp ? parseOpdAccessList(AppState.user.opd_list || AppState.user.opd_akses) : [];
+    $('#import-opd-scope-banner').toggleClass('d-none', !isOp);
+    if (isOp) {
+      $('#import-opd-scope-list').text(opList.join(', ') || '-');
+    }
+  });
+
+  // 19. Event Listener Dashboard Operasional Khusus Operator OPD (v2.6)
+  $('#btn-op-quick-add').on('click', function () {
+    $('#btn-add-asn').trigger('click');
+  });
+
+  $('#btn-op-quick-import').on('click', function () {
+    $('#btn-open-import').trigger('click');
+  });
+
+  $('#btn-op-quick-table').on('click', function () {
+    $('[data-view="view-asn"]').first().trigger('click');
+  });
+
+  $('#btn-toggle-op-analytics').on('click', function () {
+    const btn = $(this);
+    const isShown = btn.attr('data-shown') === '1';
+    if (isShown) {
+      $('#dash-executive-workspace').addClass('d-none');
+      btn.attr('data-shown', '0').html('<i class="bi bi-bar-chart-line me-1"></i> Tampilkan Grafik Analitik');
+    } else {
+      $('#dash-executive-workspace').removeClass('d-none');
+      btn.attr('data-shown', '1').html('<i class="bi bi-eye-slash me-1"></i> Sembunyikan Grafik Analitik');
+      renderDashboard();
+    }
+  });
+
+  $('.btn-op-inc-filter').on('click', function () {
+    const f = $(this).data('filter');
+    $('.btn-op-inc-filter').removeClass('active btn-primary').addClass('btn-outline-secondary');
+    $(this).addClass('active btn-primary').removeClass('btn-outline-secondary');
+    renderOperatorIncompleteTable(f);
+  });
+
+  $('.btn-op-due-filter').on('click', function () {
+    const f = $(this).data('filter');
+    $('.btn-op-due-filter').removeClass('active btn-primary').addClass('btn-outline-secondary');
+    $(this).addClass('active btn-primary').removeClass('btn-outline-secondary');
+    renderOperatorDueTable(f);
+  });
+
+  $('#tbody-op-incomplete').on('click', '.btn-op-edit-asn', function () {
+    const id = $(this).data('id');
+    const item = (AppState.asnList || []).find(a => a.id_record === id);
+    if (!item) return;
+    $('#modalAsnTitle').text('Lengkapi Data ASN');
+    $('#asn-id').val(item.id_record);
+    $('#asn-nip').val(item.nip).prop('readonly', false);
+    if (typeof updateNipFeedback === 'function') updateNipFeedback(item.nip);
+    $('#asn-nama').val(item.nama);
+    $('#asn-jabatan').val(item.jabatan);
+    $('#asn-tgl-cpns').val(item.tgl_sk_cpns || '');
+    $('#asn-tgl-pns').val(item.tgl_sk_pns || '');
+    populateFormDropdowns(item);
+    new bootstrap.Modal(document.getElementById('modalAsn')).show();
+  });
+
+  $('#dash-operator-workspace').on('click', '.btn-op-open-earsip', function () {
+    const id = $(this).data('id');
+    const item = (AppState.asnList || []).find(a => a.id_record === id);
+    if (item && typeof openEArsipModal === 'function') openEArsipModal(item);
+  });
+
+  $('#dash-operator-workspace').on('click', '.btn-op-open-riwayat', function () {
+    const id = $(this).data('id');
+    const item = (AppState.asnList || []).find(a => a.id_record === id);
+    if (item && typeof openRiwayatModal === 'function') openRiwayatModal(item);
+  });
+});

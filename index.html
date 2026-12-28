@@ -1,0 +1,2093 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sistem Informasi Bank Data ASN - Kabupaten Lebong</title>
+  <!-- Google Fonts: Lexend (Display/KPI), Source Sans 3 (Body/Tabel), IBM Plex Mono (NIP/Kode) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Lexend:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <!-- Bootstrap 5.3 & Icons (dengan Subresource Integrity / SRI) -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"
+    integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
+  <!-- DataTables Bootstrap 5 (dengan SRI) -->
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet"
+    integrity="sha384-ok3J6xA9oQqai5C9ytYveFsBeKgoGk4T+NExsr6hoIKjZdv9SJcmx2mafwUWRNf9" crossorigin="anonymous">
+
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+  <a href="#app-content" class="skip-to-main">Lewati ke konten utama</a>
+
+  <!-- Penyimpan Data Base64 Logo yang Diisi via JS (Bebas Sanitizer HTML) -->
+  <input type="hidden" id="server-logo-data" value="">
+
+  <!-- Overlay Loading Global -->
+  <div id="loading-overlay">
+    <div class="spinner-border text-primary mb-2" style="width: 2.8rem; height: 2.8rem;" role="status"></div>
+    <span class="fw-semibold text-secondary small" id="loading-text">Memuat data...</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. HALAMAN LOGIN (SPLIT EDITORIAL SLATE CARD)                         -->
+  <!-- ===================================================================== -->
+  <section id="login-section">
+    <div class="login-split-card">
+      <div class="login-brand-panel">
+        <div>
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <img alt="Logo Kabupaten Lebong" width="68" height="76" class="logo-login app-dynamic-logo d-none">
+            <div
+              class="d-inline-flex align-items-center justify-content-center rounded-3 app-fallback-icon"
+              style="width: 56px; height: 56px; background-color: rgba(20, 184, 166, 0.16); color: #5eead4; flex-shrink: 0;">
+              <i class="bi bi-archive-fill fs-3" aria-hidden="true"></i>
+            </div>
+            <div>
+              <div class="login-brand-kicker">Pemerintah Kabupaten Lebong</div>
+              <h1 class="h4 fw-bold text-white mb-0 mt-1">Bank Data ASN</h1>
+              <div class="small" style="color: #b4c4be;">BKPSDM Kabupaten Lebong</div>
+            </div>
+          </div>
+
+          <p class="small mb-0" style="color: #cbd5d1; line-height: 1.55;">
+            Pusat basis data kepegawaian terpadu untuk pemantauan profil ASN, pemetaan talenta, proyeksi BUP/KGB, dan pengelolaan arsip digital pegawai.
+          </p>
+
+          <ul class="login-brand-features">
+            <li>
+              <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
+              <span>Matriks Pemetaan Box Talenta (9-Box) sesuai standar PermenPANRB No. 3 Tahun 2020.</span>
+            </li>
+            <li>
+              <i class="bi bi-qr-code-scan" aria-hidden="true"></i>
+              <span>Lembar Biodata PDF ber-QR terverifikasi dan E-Arsip dokumen digital Google Drive.</span>
+            </li>
+            <li>
+              <i class="bi bi-table" aria-hidden="true"></i>
+              <span>Ekspor format SIASN BKN, audit trail terpadu, dan dukungan tabel berkinerja tinggi.</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="pt-3 mt-4 border-top d-none d-lg-flex justify-content-between align-items-center" style="border-color: rgba(255,255,255,0.12) !important; font-size: 0.75rem; color: #93a69f;">
+          <span>Akses Terbatas Operator &amp; Admin</span>
+          <span class="font-monospace">BKPSDM Lebong</span>
+        </div>
+      </div>
+
+      <div class="login-form-panel">
+        <div class="mb-4">
+          <div class="small fw-semibold text-uppercase mb-1" style="color: var(--accent-primary); letter-spacing: 0.06em;">Autentikasi Sistem</div>
+          <h2 class="h5 fw-bold mb-1">Masuk ke Akun Anda</h2>
+          <p class="small mb-0" style="color: var(--ink-secondary);">Gunakan username dan kata sandi resmi yang terdaftar di BKPSDM.</p>
+        </div>
+
+        <form id="login-form">
+          <div class="mb-3">
+            <label for="login-username" class="form-label small fw-semibold">Username</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light"><i class="bi bi-person text-secondary" aria-hidden="true"></i></span>
+              <input type="text" id="login-username" class="form-control" placeholder="Masukkan username" required
+                autocomplete="username">
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="login-password" class="form-label small fw-semibold">Kata Sandi</label>
+            <div class="input-group">
+              <span class="input-group-text bg-light"><i class="bi bi-lock text-secondary" aria-hidden="true"></i></span>
+              <input type="password" id="login-password" class="form-control" placeholder="Masukkan kata sandi" required
+                autocomplete="current-password">
+              <button class="btn btn-outline-secondary" type="button" id="toggle-pwd" title="Tampilkan atau sembunyikan kata sandi" aria-label="Tampilkan atau sembunyikan kata sandi" aria-pressed="false">
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" id="btn-login" class="btn btn-primary w-100 py-2 fw-semibold">
+            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Masuk ke Sistem
+          </button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 2. HALAMAN UTAMA APLIKASI (SIDEBAR KIRI + TOP UTILITY BAR)            -->
+  <!-- ===================================================================== -->
+  <section id="app-section" class="d-none">
+    <div class="app-shell">
+      <!-- Backdrop Drawer untuk Mobile/Tablet -->
+      <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+      <!-- Sidebar Navigasi Kiri (Collapsible Desktop + Off-Canvas Mobile) -->
+      <aside id="app-sidebar" class="app-sidebar" aria-label="Navigasi Utama">
+        <div class="sidebar-brand">
+          <a class="sidebar-brand-link" href="#view-dashboard" data-view-brand="view-dashboard">
+            <img alt="Logo Kabupaten Lebong" width="34" height="38" class="logo-sidebar app-dynamic-logo d-none">
+            <span class="d-inline-flex align-items-center justify-content-center rounded-2 app-fallback-icon" style="width:34px;height:34px;background-color:var(--sidebar-surface);color:var(--accent-gold);flex-shrink:0;">
+              <i class="bi bi-archive-fill fs-5" aria-hidden="true"></i>
+            </span>
+            <span class="sidebar-brand-text">
+              <span class="sidebar-brand-title">Bank Data ASN</span>
+              <span class="sidebar-brand-sub">BKPSDM Kab. Lebong</span>
+            </span>
+          </a>
+          <button type="button" class="btn btn-sm text-white border-0 d-lg-none" id="btn-close-sidebar" aria-label="Tutup menu navigasi" style="min-width:44px;min-height:44px;">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <nav class="sidebar-nav-scroll" aria-label="Menu Aplikasi">
+          <div class="sidebar-section-label">Operasional</div>
+          <ul class="sidebar-nav-list">
+            <li class="nav-item">
+              <a class="nav-link active" href="#view-dashboard" data-view="view-dashboard" data-title="Ringkasan Eksekutif" data-subtitle="Statistik kepegawaian &amp; manajemen talenta Kabupaten Lebong" title="Dashboard">
+                <i class="bi bi-pie-chart-fill" aria-hidden="true"></i>
+                <span class="nav-label">Dashboard</span>
+              </a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#view-asn" data-view="view-asn" data-title="Daftar Bank Data ASN" data-subtitle="Kelola, saring, dan ekspor data kepegawaian serta E-Arsip" title="Data ASN">
+                <i class="bi bi-people-fill" aria-hidden="true"></i>
+                <span class="nav-label">Data ASN</span>
+              </a>
+            </li>
+          </ul>
+
+          <div class="sidebar-section-label admin-only d-none mt-2">Administrasi</div>
+          <ul class="sidebar-nav-list admin-only d-none">
+            <li class="nav-item admin-only d-none">
+              <a class="nav-link" href="#view-master" data-view="view-master" data-title="Master Referensi" data-subtitle="Daftar pilihan baku dan kategori atribut kustom" title="Master Referensi">
+                <i class="bi bi-sliders" aria-hidden="true"></i>
+                <span class="nav-label">Master Referensi</span>
+              </a>
+            </li>
+            <li class="nav-item admin-only d-none">
+              <a class="nav-link" href="#view-logs" data-view="view-logs" data-title="Log Aktivitas &amp; Audit" data-subtitle="Riwayat operasi sistem dan cadangan database Google Drive" title="Log Aktivitas">
+                <i class="bi bi-clock-history" aria-hidden="true"></i>
+                <span class="nav-label">Log Aktivitas</span>
+              </a>
+            </li>
+            <li class="nav-item admin-only d-none">
+              <a class="nav-link" href="#view-users" data-view="view-users" data-title="Manajemen Pengguna" data-subtitle="Pengaturan hak akses Admin/User dan kata sandi akun" title="Manajemen Pengguna">
+                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                <span class="nav-label">Manajemen Pengguna</span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-user-card" title="Akun Aktif">
+            <div class="sidebar-user-avatar" id="nav-user-avatar" aria-hidden="true">A</div>
+            <div class="sidebar-user-meta">
+              <div class="fw-semibold text-white small text-truncate" id="nav-user-name">-</div>
+              <span class="badge bg-warning text-dark mt-1" style="font-size: 0.65rem;" id="nav-user-role">-</span>
+            </div>
+          </div>
+          <div class="sidebar-footer-actions">
+            <button type="button" class="btn btn-outline-light btn-sm btn-sidebar-action flex-fill" id="btn-change-pwd" title="Ganti Password Saya" aria-label="Ganti Password Saya">
+              <i class="bi bi-key-fill" aria-hidden="true"></i>
+              <span class="sidebar-action-label">Sandi</span>
+            </button>
+            <button type="button" class="btn btn-danger btn-sm btn-sidebar-action flex-fill" id="btn-logout" title="Keluar dari Sistem" aria-label="Keluar dari Sistem">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+              <span class="sidebar-action-label">Keluar</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Area Konten Utama -->
+      <div class="app-main-wrapper">
+        <header class="app-topbar">
+          <div class="topbar-left">
+            <button type="button" class="topbar-toggle-btn d-none d-lg-inline-flex" id="btn-toggle-sidebar" aria-expanded="true" aria-controls="app-sidebar" aria-label="Buka atau tutup sidebar navigasi" title="Buka / Tutup Sidebar">
+              <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="topbar-toggle-btn d-inline-flex d-lg-none" id="btn-mobile-menu" aria-expanded="false" aria-controls="app-sidebar" aria-label="Buka menu navigasi">
+              <i class="bi bi-list fs-5" aria-hidden="true"></i>
+              <span class="small fw-semibold">Menu</span>
+            </button>
+            <div class="topbar-title-group">
+              <h1 class="topbar-page-title" id="topbar-view-title">Ringkasan Eksekutif</h1>
+              <div class="topbar-page-subtitle d-none d-sm-block" id="topbar-view-subtitle">Statistik kepegawaian &amp; manajemen talenta Kabupaten Lebong</div>
+            </div>
+          </div>
+
+          <div class="topbar-right">
+            <button type="button" class="topbar-search-trigger d-none d-xl-inline-flex" id="btn-topbar-search" title="Fokus ke Pencarian Cepat NIP / Nama (Ctrl+K)" aria-label="Pencarian cepat NIP atau nama pegawai">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <span>Cari NIP / Nama...</span>
+              <kbd class="kbd-hint">Ctrl+K</kbd>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm topbar-utility-btn px-2 px-sm-3" id="btn-toggle-theme" aria-pressed="false" aria-label="Aktifkan mode tema gelap" title="Ganti Tema Terang / Gelap">
+              <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+              <span class="d-none d-md-inline small fw-semibold theme-toggle-label">Gelap</span>
+            </button>
+            <button type="button" class="btn btn-sm topbar-utility-btn btn-topbar-alert px-2 px-sm-3" id="btn-nav-alerts" title="Pengingat Jatuh Tempo (Kontrak PPPK &amp; KGB)" aria-label="Pengingat Jatuh Tempo Kontrak PPPK dan KGB">
+              <i class="bi bi-bell-fill" aria-hidden="true"></i>
+              <span class="d-none d-md-inline small fw-semibold">Pengingat</span>
+              <span class="badge rounded-pill bg-danger d-none" id="badge-nav-alert-count" aria-live="polite" style="font-size: 0.68rem;">0</span>
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm topbar-utility-btn px-2 px-sm-3" id="btn-refresh" title="Muat Ulang Data" aria-label="Muat Ulang Data">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+              <span class="d-none d-md-inline small fw-semibold">Segarkan</span>
+            </button>
+          </div>
+        </header>
+
+        <main id="app-content" class="app-main-content" tabindex="-1">
+
+          <!-- ===================================================================== -->
+<!-- VIEWS_APP.HTML — 5 TAMPILAN UTAMA SPA BANK DATA ASN                   -->
+<!-- ===================================================================== -->
+      <!-- VIEW 1: DASHBOARD ANALITIK EKSEKUTIF (DATA-DENSE PRO MAX) -->
+      <div id="view-dashboard" class="app-view">
+        <!-- COMMAND STRIP 1 BARIS: PENCARIAN CEPAT NIP/NAMA + FILTER GLOBAL OPD -->
+        <div class="dash-command-strip mb-2">
+          <div class="row align-items-center g-2">
+            <div class="col-lg-7 col-xl-8">
+              <div class="position-relative">
+                <div class="input-group input-group-sm search-command-input-wrap">
+                  <span class="input-group-text bg-transparent border-0 ps-2 pe-1" style="color: var(--accent-primary);">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                  </span>
+                  <label for="dash-search-nip" class="visually-hidden">Cari NIP 18 digit atau nama pegawai</label>
+                  <input type="text" inputmode="numeric" class="form-control border-0 bg-transparent ps-1 py-1" id="dash-search-nip" placeholder="Cari cepat 18 digit NIP atau nama pegawai (tekan Ctrl+K atau /)..." autocomplete="off">
+                  <span class="input-group-text bg-transparent border-0 d-none d-sm-inline-flex pe-1">
+                    <kbd class="kbd-hint">/</kbd>
+                  </span>
+                  <button class="btn btn-link text-secondary border-0 d-none px-2" type="button" id="btn-clear-dash-search" title="Bersihkan pencarian" aria-label="Bersihkan kolom pencarian">
+                    <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
+                  </button>
+                  <button class="btn btn-primary btn-sm fw-semibold px-3" type="button" id="btn-submit-dash-search">
+                    Cari Profil
+                  </button>
+                </div>
+                <!-- Floating Dropdown Hasil Pencarian -->
+                <div id="dash-search-results" class="position-absolute w-100 bg-white rounded-3 shadow-lg border mt-1 d-none" style="z-index: 1050; max-height: 380px; overflow-y: auto;">
+                  <div class="list-group list-group-flush" id="dash-search-results-list"></div>
+                </div>
+              </div>
+            </div>
+            <div class="col-lg-5 col-xl-4">
+              <div class="d-flex align-items-center gap-2">
+                <label for="dash-filter-opd" class="small fw-semibold text-nowrap mb-0" style="color: var(--ink-secondary);">
+                  <i class="bi bi-funnel me-1" aria-hidden="true"></i>OPD:
+                </label>
+                <select id="dash-filter-opd" class="form-select form-select-sm flex-grow-1">
+                  <option value="">Semua OPD (Keseluruhan)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- WORKSPACE DASHBOARD OPERASIONAL KHUSUS OPERATOR OPD (v2.6)      -->
+        <!-- =============================================================== -->
+        <div id="dash-operator-workspace" class="d-none">
+          <!-- Baris Header & Aksi Cepat Operasional -->
+          <div class="card content-card p-3 mb-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+              <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="badge bg-info text-dark fw-semibold"><i class="bi bi-building-gear me-1"></i>DASHBOARD OPERASIONAL OPD</span>
+                  <span class="small fw-semibold text-muted" id="op-workspace-scope-label">-</span>
+                </div>
+                <div class="small text-muted mt-1">
+                  Fokus pemutakhiran data pegawai, kelengkapan berkas E-Arsip, dan pemantauan jatuh tempo KGB / KP / BUP unit kerja Anda.
+                </div>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn btn-primary btn-sm fw-semibold px-3" id="btn-op-quick-add">
+                  <i class="bi bi-plus-circle-fill me-1"></i> Tambah ASN
+                </button>
+                <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark px-3" id="btn-op-quick-import">
+                  <i class="bi bi-file-earmark-arrow-up-fill me-1"></i> Impor Excel
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3" id="btn-op-quick-table">
+                  <i class="bi bi-table me-1"></i> Buka Tabel ASN
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3" id="btn-toggle-op-analytics" data-shown="0">
+                  <i class="bi bi-bar-chart-line me-1"></i> Tampilkan Grafik Analitik
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Kartu KPI Operasional Operator OPD -->
+          <div class="row g-3 mb-3">
+            <div class="col-6 col-xl-3">
+              <div class="kpi-monitor-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                  <div class="kpi-label">Total ASN Binaan</div>
+                  <div class="kpi-icon-badge bg-primary bg-opacity-10 text-primary" style="width:32px;height:32px;">
+                    <i class="bi bi-people-fill"></i>
+                  </div>
+                </div>
+                <div class="mt-1">
+                  <div class="kpi-value-lg tabular-nums mb-0" id="op-kpi-total">0</div>
+                  <div style="font-size:0.74rem; color: var(--ink-muted);" id="op-kpi-sub">PNS: 0 &bull; PPPK: 0</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="kpi-monitor-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                  <div class="kpi-label">Data Perlu Dilengkapi</div>
+                  <div class="kpi-icon-badge bg-warning bg-opacity-10 text-warning" style="width:32px;height:32px;">
+                    <i class="bi bi-clipboard2-pulse-fill"></i>
+                  </div>
+                </div>
+                <div class="mt-1">
+                  <div class="kpi-value-lg tabular-nums mb-0" style="color: var(--status-warning);" id="op-kpi-incomplete">0</div>
+                  <div style="font-size:0.74rem; color: var(--ink-muted);" id="op-kpi-incomplete-sub">Profil / TMT / E-Arsip kosong</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="kpi-monitor-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                  <div class="kpi-label">Jatuh Tempo Kepegawaian</div>
+                  <div class="kpi-icon-badge bg-danger bg-opacity-10 text-danger" style="width:32px;height:32px;">
+                    <i class="bi bi-bell-fill"></i>
+                  </div>
+                </div>
+                <div class="mt-1">
+                  <div class="kpi-value-lg tabular-nums mb-0" style="color: var(--status-danger);" id="op-kpi-due">0</div>
+                  <div style="font-size:0.74rem; color: var(--ink-muted);" id="op-kpi-due-sub">KGB: 0 &bull; KP: 0 &bull; BUP: 0</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-6 col-xl-3">
+              <div class="kpi-monitor-card h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex align-items-start justify-content-between gap-2">
+                  <div class="kpi-label">Kelengkapan Data OPD</div>
+                  <div class="kpi-icon-badge bg-success bg-opacity-10 text-success" style="width:32px;height:32px;">
+                    <i class="bi bi-patch-check-fill"></i>
+                  </div>
+                </div>
+                <div class="mt-1">
+                  <div class="kpi-value-lg tabular-nums mb-0" style="color: var(--status-success);" id="op-kpi-score">0%</div>
+                  <div style="font-size:0.74rem; color: var(--ink-muted);" id="op-kpi-earsip-sub">0 pegawai sudah unggah E-Arsip</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2 Panel Daftar Tugas Prioritas Operator OPD -->
+          <div class="row g-3 mb-3">
+            <!-- Panel Kiri: Antrean Data Belum Lengkap -->
+            <div class="col-lg-6">
+              <div class="card content-card p-3 h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div>
+                    <h3 class="h6 fw-bold mb-0">
+                      <i class="bi bi-list-check text-warning me-1"></i> Antrean Data Perlu Dilengkapi
+                    </h3>
+                    <small class="text-muted">Klik <strong>Lengkapi</strong> untuk memperbarui profil atau unggah berkas</small>
+                  </div>
+                  <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-primary btn-op-inc-filter active" data-filter="all">Semua</button>
+                    <button type="button" class="btn btn-outline-secondary btn-op-inc-filter" data-filter="profile">Profil</button>
+                    <button type="button" class="btn btn-outline-secondary btn-op-inc-filter" data-filter="earsip">E-Arsip</button>
+                  </div>
+                </div>
+                <div class="table-responsive flex-grow-1" style="max-height: 390px; overflow-y: auto;">
+                  <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light sticky-top">
+                      <tr>
+                        <th width="38%">Pegawai &amp; NIP</th>
+                        <th width="40%">Kekurangan Data</th>
+                        <th width="22%" class="text-center">Tindakan</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbody-op-incomplete"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel Kanan: Jadwal Jatuh Tempo KGB / KP / BUP -->
+            <div class="col-lg-6">
+              <div class="card content-card p-3 h-100 d-flex flex-column">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                  <div>
+                    <h3 class="h6 fw-bold mb-0">
+                      <i class="bi bi-calendar2-event text-danger me-1"></i> Jatuh Tempo KGB, KP &amp; Pensiun
+                    </h3>
+                    <small class="text-muted">Prioritas tindak lanjut administrasi kepegawaian OPD</small>
+                  </div>
+                  <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-primary btn-op-due-filter active" data-filter="all">Semua</button>
+                    <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="kgb">KGB</button>
+                    <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="kp">KP</button>
+                    <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="bup">BUP</button>
+                  </div>
+                </div>
+                <div class="table-responsive flex-grow-1" style="max-height: 390px; overflow-y: auto;">
+                  <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light sticky-top">
+                      <tr>
+                        <th width="38%">Pegawai &amp; NIP</th>
+                        <th width="38%">Jenis &amp; Keterangan</th>
+                        <th width="24%" class="text-center">Tindakan</th>
+                      </tr>
+                    </thead>
+                    <tbody id="tbody-op-due"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- WORKSPACE DASHBOARD ANALITIK EKSEKUTIF (ADMIN / USER / OPSIONAL)-->
+        <!-- =============================================================== -->
+        <div id="dash-executive-workspace">
+        <!-- Banner Alert Interaktif Ringkas (1 Baris) -->
+        <div id="banner-alert-box" class="alert alert-warning border-warning alert-strip-compact d-flex flex-wrap align-items-center justify-content-between gap-2 rounded-3 d-none">
+          <div class="d-flex align-items-center gap-2 min-w-0">
+            <i class="bi bi-exclamation-triangle-fill text-warning-emphasis fs-5 flex-shrink-0" aria-hidden="true"></i>
+            <div class="min-w-0">
+              <span class="fw-bold me-1" id="banner-alert-title">Peringatan Jatuh Tempo:</span>
+              <span class="small text-secondary" id="banner-alert-desc">Memuat data pengingat kontrak PPPK dan usulan KGB...</span>
+            </div>
+          </div>
+          <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark text-nowrap px-3" id="btn-open-alert-modal">
+            <i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Panel Tindak Lanjut
+          </button>
+        </div>
+
+        <!-- BENTO KPI STRIP PADAT 1 BARIS (INTERAKTIF: KLIK UNTUK SARING / GULIR) -->
+        <div class="row g-2 mb-3">
+          <!-- 1. Fokus Utama: Total Pegawai & Rasio Gender -->
+          <div class="col-md-6 col-xl-3">
+            <div class="kpi-card-primary kpi-interactive h-100 d-flex flex-column justify-content-between" role="button" tabindex="0" data-kpi-action="all" title="Klik untuk membuka seluruh Data ASN pada cakupan ini">
+              <div class="d-flex align-items-start justify-content-between gap-2">
+                <div>
+                  <div class="kpi-label">Total Pegawai Aktif</div>
+                  <div class="kpi-value-lg tabular-nums mt-1 mb-0" id="kpi-total-asn">0</div>
+                </div>
+                <div class="kpi-icon-badge" style="background-color: var(--accent-soft); color: var(--accent-primary);">
+                  <i class="bi bi-people-fill" aria-hidden="true"></i>
+                </div>
+              </div>
+              <div class="pt-2 mt-2 border-top d-flex flex-wrap justify-content-between align-items-center gap-1" style="font-size: 0.78rem;">
+                <div class="tabular-nums" id="kpi-gender-breakdown">
+                  <span class="fw-semibold" style="color: var(--accent-primary);"><i class="bi bi-gender-male" aria-hidden="true"></i> 0 Pria</span> | <span class="fw-semibold" style="color: var(--accent-gold);"><i class="bi bi-gender-female" aria-hidden="true"></i> 0 Wanita</span>
+                </div>
+                <span style="color: var(--ink-muted); font-size: 0.7rem;">Buka tabel <i class="bi bi-arrow-right-short" aria-hidden="true"></i></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Strip Komposisi Status & Struktural (3 Sel Interaktif) -->
+          <div class="col-md-6 col-xl-5">
+            <div class="kpi-card-strip h-100 d-flex flex-column justify-content-between">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="kpi-label">Komposisi Status &amp; Jabatan</span>
+                <span style="font-size: 0.7rem; color: var(--ink-muted);">Klik untuk menyaring tabel</span>
+              </div>
+              <div class="row g-2">
+                <div class="col-4">
+                  <div class="kpi-metric-cell kpi-interactive h-100" role="button" tabindex="0" data-kpi-action="pns" title="Saring Data ASN berstatus PNS / CPNS">
+                    <div class="small fw-semibold text-truncate" style="color: var(--ink-secondary); font-size: 0.75rem;">PNS / CPNS</div>
+                    <div class="kpi-value-md tabular-nums mb-0 mt-1" style="color: var(--accent-primary);" id="kpi-total-pns">0</div>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="kpi-metric-cell kpi-interactive h-100" role="button" tabindex="0" data-kpi-action="pppk" title="Saring Data ASN berstatus PPPK">
+                    <div class="small fw-semibold text-truncate" style="color: var(--ink-secondary); font-size: 0.75rem;">PPPK Aktif</div>
+                    <div class="kpi-value-md tabular-nums mb-0 mt-1" style="color: var(--status-warning);" id="kpi-total-pppk">0</div>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="kpi-metric-cell kpi-interactive h-100" role="button" tabindex="0" data-kpi-action="struktural" title="Saring Data ASN Pejabat Struktural (Eselon I-V)">
+                    <div class="small fw-semibold text-truncate" style="color: var(--ink-secondary); font-size: 0.75rem;">Struktural</div>
+                    <div class="kpi-value-md tabular-nums mb-0 mt-1" id="kpi-total-struktural">0</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Pemantauan BUP -->
+          <div class="col-6 col-xl-2">
+            <div class="kpi-monitor-card kpi-interactive h-100 d-flex flex-column justify-content-between" role="button" tabindex="0" data-kpi-action="pensiun" title="Gulir ke daftar ASN mendekati Batas Usia Pensiun">
+              <div class="d-flex align-items-start justify-content-between gap-2">
+                <div class="kpi-label">Mendekati BUP</div>
+                <div class="kpi-icon-badge bg-danger bg-opacity-10 text-danger" style="width:30px;height:30px;font-size:0.92rem;">
+                  <i class="bi bi-hourglass-split" aria-hidden="true"></i>
+                </div>
+              </div>
+              <div class="mt-1">
+                <div class="kpi-value-lg tabular-nums mb-0" style="color: var(--status-danger);" id="kpi-total-pensiun">0</div>
+                <div style="font-size: 0.72rem; color: var(--ink-muted);">Rentang &le; 2 thn BUP</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Pemantauan 9-Box Talenta -->
+          <div class="col-6 col-xl-2">
+            <div class="kpi-monitor-card kpi-interactive h-100 d-flex flex-column justify-content-between" role="button" tabindex="0" data-kpi-action="box" title="Gulir ke Matriks Pemetaan Box Talenta (9-Box)">
+              <div class="d-flex align-items-start justify-content-between gap-2">
+                <div class="kpi-label">Box Talenta</div>
+                <div class="kpi-icon-badge bg-success bg-opacity-10 text-success" style="width:30px;height:30px;font-size:0.92rem;">
+                  <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
+                </div>
+              </div>
+              <div class="mt-1">
+                <div class="kpi-value-lg tabular-nums mb-0" style="color: var(--status-success);" id="kpi-total-box">0</div>
+                <div style="font-size: 0.72rem; color: var(--ink-muted);">Kategori 9-Box terisi</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kartu KPI Cakupan Operator OPD (Khusus Admin BKPSDM) -->
+        <div class="row g-3 mb-3 admin-only d-none" id="admin-opd-coverage-strip">
+          <div class="col-12">
+            <div class="card content-card p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                  <div class="kpi-icon-badge bg-primary bg-opacity-10 text-primary" style="width:42px;height:42px;font-size:1.15rem;">
+                    <i class="bi bi-building-check" aria-hidden="true"></i>
+                  </div>
+                  <div>
+                    <div class="fw-bold small text-uppercase" style="letter-spacing:0.04em; color: var(--ink-secondary);">
+                      Cakupan Operator per OPD <span class="badge bg-primary bg-opacity-10 text-primary ms-1">Eksklusif 1 OPD = 1 Operator</span>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-3 mt-1 small">
+                      <span><strong class="tabular-nums" id="kpi-opd-total">0</strong> Total OPD</span>
+                      <span class="text-success"><i class="bi bi-check-circle-fill me-1"></i><strong class="tabular-nums" id="kpi-opd-covered">0</strong> Sudah Ada Operator (<span id="kpi-opd-pct">0%</span>)</span>
+                      <span class="text-danger"><i class="bi bi-exclamation-circle-fill me-1"></i><strong class="tabular-nums" id="kpi-opd-uncovered">0</strong> Belum Ada Operator</span>
+                      <span class="text-muted"><i class="bi bi-people-fill me-1"></i><strong class="tabular-nums" id="kpi-opd-operators">0</strong> Operator Aktif</span>
+                    </div>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3" id="btn-open-opd-mapping">
+                  <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Lihat Pemetaan OPD
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Baris 1: Sebaran OPD & Komposisi Pegawai (Status, Formasi PPPK, Jenis Kelamin) -->
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <div class="card content-card p-3 h-100 d-flex flex-column">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h3 class="h6 fw-bold mb-0"><i class="bi bi-bar-chart-line me-1" style="color: var(--accent-primary);" aria-hidden="true"></i> Sebaran Jumlah ASN per OPD</h3>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge bg-light text-dark border small" id="chart-opd-subtext">Peringkat Terbanyak</span>
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btn-toggle-opd-mode" data-mode="top" title="Tampilkan Top 8 atau seluruh OPD" style="font-size:0.75rem; min-height:28px;">Lihat Semua</button>
+                </div>
+              </div>
+              <div class="chart-scroll-box flex-grow-1" style="max-height: 410px; overflow-y: auto; overflow-x: hidden;">
+                <div id="chart-opd" class="svg-chart-host"></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="row g-3 h-100">
+              <div class="col-12">
+                <div class="card content-card p-3">
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h3 class="h6 fw-bold mb-0"><i class="bi bi-bar-chart-steps me-1" style="color: var(--accent-gold);" aria-hidden="true"></i> Komposisi Status Kepegawaian</h3>
+                    <span class="badge bg-light text-dark border" style="font-size:0.7rem;">PNS / PPPK / CPNS</span>
+                  </div>
+                  <div id="chart-status" class="svg-chart-host"></div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="card content-card p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center gap-1 mb-2">
+                    <h3 class="h6 fw-bold mb-0 text-nowrap" style="font-size: 0.84rem;"><i class="bi bi-grid-1x2 me-1" style="color: var(--accent-primary);" aria-hidden="true"></i> Formasi PPPK</h3>
+                    <span class="badge bg-light text-dark border text-nowrap" style="font-size:0.68rem;" id="badge-pppk-total">0 Org</span>
+                  </div>
+                  <div id="chart-pppk" class="svg-chart-host"></div>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <div class="card content-card p-3 h-100">
+                  <div class="d-flex justify-content-between align-items-center gap-1 mb-2">
+                    <h3 class="h6 fw-bold mb-0 text-nowrap" style="font-size: 0.84rem;"><i class="bi bi-gender-ambiguous me-1" style="color: var(--ink-primary);" aria-hidden="true"></i> Rasio Gender</h3>
+                    <span class="badge bg-light text-dark border text-nowrap" style="font-size:0.68rem;" id="badge-gender-ratio">NIP Digit 15</span>
+                  </div>
+                  <div id="chart-gender" class="svg-chart-host"></div>
+                  <div class="text-center mt-1" style="font-size:0.72rem;" id="badge-gender-total"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Baris 2: Pendidikan & Pangkat/Golongan -->
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <div class="card content-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="h6 fw-bold mb-0"><i class="bi bi-mortarboard me-1" style="color: var(--accent-primary);" aria-hidden="true"></i> Kualifikasi Pendidikan Terakhir</h3>
+                <span class="badge bg-light text-dark border small">Profil SDM</span>
+              </div>
+              <div id="chart-pendidikan" class="svg-chart-host"></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card content-card p-3 h-100">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h3 class="h6 fw-bold mb-0"><i class="bi bi-award me-1" style="color: var(--accent-gold);" aria-hidden="true"></i> Sebaran Pangkat / Golongan Ruang</h3>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="badge bg-light text-dark border small" id="chart-gol-subtext">Per Rumpun</span>
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btn-toggle-gol-mode" data-mode="group" title="Ubah tampilan per rumpun atau seluruh golongan" style="font-size:0.75rem; min-height:28px;">Detail Golongan</button>
+                </div>
+              </div>
+              <div class="chart-scroll-box" style="max-height: 330px; overflow-y: auto; overflow-x: hidden;">
+                <div id="chart-golongan" class="svg-chart-host"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Grafik Baris 3: Eselon Jabatan & Pemetaan Box Talenta -->
+        <div class="row g-3 mb-3">
+          <div class="col-lg-6">
+            <div class="card content-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="h6 fw-bold mb-0"><i class="bi bi-diagram-3 me-1" style="color: var(--accent-primary);" aria-hidden="true"></i> Proporsi Eselon &amp; Jenis Jabatan</h3>
+                <span class="badge bg-light text-dark border small">Struktural &amp; Fungsional</span>
+              </div>
+              <div id="chart-eselon" class="svg-chart-host"></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="card content-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="h6 fw-bold mb-0"><i class="bi bi-grid-3x3-gap me-1" style="color: var(--ink-secondary);" aria-hidden="true"></i> Matriks Pemetaan Box Talenta (9-Box)</h3>
+                <span class="badge bg-light text-dark border small">PermenPANRB 3/2020</span>
+              </div>
+              <div id="chart-box" class="svg-chart-host"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Daftar ASN Mendekati Usia Pensiun -->
+        <div class="row g-3" id="panel-pensiun-card">
+          <div class="col-12">
+            <div class="card content-card p-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                  <h3 class="h6 fw-bold mb-0"><i class="bi bi-hourglass-split text-danger me-1" aria-hidden="true"></i> Daftar ASN Mendekati Usia Pensiun</h3>
+                  <small class="text-muted">BUP berdasarkan jabatan (PP 11/2017): JPT 60 thn, JF Ahli Madya 60 thn, JF Ahli Utama 65 thn, Guru 60 thn, lainnya 58 thn</small>
+                </div>
+                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle rounded-pill" id="badge-pensiun-count">0 pegawai</span>
+              </div>
+              <div id="panel-pensiun-empty" class="text-center text-muted py-3 d-none">
+                <i class="bi bi-check-circle text-success fs-4"></i>
+                <div class="small mt-1">Tidak ada ASN yang mendekati usia pensiun saat ini.</div>
+              </div>
+              <div class="table-responsive" id="panel-pensiun-table" style="max-height: 380px;">
+                <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.84rem;">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th width="3%">No</th>
+                      <th>NIP</th>
+                      <th>Nama Pegawai</th>
+                      <th>Jabatan</th>
+                      <th>Eselon / Jenjang</th>
+                      <th>OPD</th>
+                      <th>Pangkat</th>
+                      <th>Usia</th>
+                      <th>BUP</th>
+                      <th>Sisa</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-pensiun"></tbody>
+                </table>
+              </div>
+              <!-- Legenda BUP -->
+              <div class="mt-2 px-1" style="font-size: 0.72rem; color: var(--ink-muted);">
+                <strong>Keterangan BUP:</strong>
+                JPT Pratama/Madya (Eselon I-II) = 60 thn |
+                Administrator (Eselon III) = 58 thn |
+                Pengawas/Pelaksana (Eselon IV-V) = 58 thn |
+                JF Ahli Utama = 65 thn |
+                JF Ahli Madya = 60 thn |
+                JF Ahli Pertama/Muda = 58 thn |
+                Guru/Dosen = 60 thn |
+                Default = 58 thn
+              </div>
+            </div>
+          </div>
+        </div>
+        </div><!-- /#dash-executive-workspace -->
+      </div>
+
+      <!-- VIEW 2: TABEL, FILTER, IMPOR & EKSPOR BANK DATA ASN -->
+      <div id="view-asn" class="app-view d-none">
+        <div class="card content-card p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-0">Daftar Bank Data ASN</h2>
+              <small class="text-muted">Ekspor Excel dan PDF otomatis mengikuti hasil filter &amp; pencarian yang sedang
+                tampil</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-outline-danger btn-sm fw-semibold px-3 editor-only d-none" id="btn-bulk-delete"
+                style="display:none !important;" disabled>
+                <i class="bi bi-trash-fill me-1" aria-hidden="true"></i> Hapus Terpilih (<span id="bulk-delete-count">0</span>)
+              </button>
+              <button class="btn btn-outline-secondary btn-sm fw-semibold px-3 admin-only d-none" id="btn-open-trash" title="Lihat & Pulihkan Data ASN yang Dihapus">
+                <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Sampah <span class="badge bg-secondary ms-1" id="badge-trash-count">0</span>
+              </button>
+              <button class="btn btn-success btn-sm fw-semibold px-3" id="btn-export-excel">
+                <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i> Ekspor Excel
+              </button>
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline-success btn-sm fw-semibold dropdown-toggle px-3" data-bs-toggle="dropdown" aria-expanded="false" id="btn-siasn-dropdown">
+                  <i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i> Format SIASN BKN
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow">
+                  <li><span class="dropdown-header text-uppercase fw-bold"><i class="bi bi-building me-1" aria-hidden="true"></i> Standar BKN SIASN</span></li>
+                  <li><a class="dropdown-item py-2" href="javascript:void(0)" id="btn-export-siasn-xlsx"><i class="bi bi-file-earmark-excel text-success me-2" aria-hidden="true"></i>Ekspor SIASN (.xlsx)</a></li>
+                  <li><a class="dropdown-item py-2" href="javascript:void(0)" id="btn-export-siasn-csv"><i class="bi bi-file-earmark-text text-primary me-2" aria-hidden="true"></i>Ekspor SIASN (.csv Titik-Koma)</a></li>
+                  <li><hr class="dropdown-divider"></li>
+                  <li><a class="dropdown-item py-2 small" href="javascript:void(0)" id="btn-preview-siasn-format"><i class="bi bi-info-circle text-info me-2" aria-hidden="true"></i>Panduan &amp; Pemetaan Kolom BKN</a></li>
+                </ul>
+              </div>
+              <button class="btn btn-danger btn-sm fw-semibold px-3" id="btn-export-pdf">
+                <i class="bi bi-file-earmark-pdf-fill me-1" aria-hidden="true"></i> Cetak PDF
+              </button>
+              <button class="btn btn-warning btn-sm fw-semibold px-3 text-dark editor-only d-none" id="btn-open-import">
+                <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i> Impor Massal
+              </button>
+              <button class="btn btn-primary btn-sm fw-semibold px-3 editor-only d-none" id="btn-add-asn">
+                <i class="bi bi-plus-lg me-1" aria-hidden="true"></i> Tambah Data ASN
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Filter Cerdas + Filter Lanjutan + Active Filter Chips -->
+          <div class="rounded-3 p-3 mb-3 border" style="background-color: var(--bg-canvas);">
+            <div class="row g-2 align-items-end">
+              <div class="col-sm-6 col-lg-3">
+                <label for="filter-opd" class="form-label small fw-semibold mb-1">Filter OPD</label>
+                <select id="filter-opd" class="form-select form-select-sm">
+                  <option value="">Semua OPD</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label for="filter-status" class="form-label small fw-semibold mb-1">Status Pegawai</label>
+                <select id="filter-status" class="form-select form-select-sm">
+                  <option value="">Semua Status</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label for="filter-golongan" class="form-label small fw-semibold mb-1">Pangkat/Golongan</label>
+                <select id="filter-golongan" class="form-select form-select-sm">
+                  <option value="">Semua Golongan</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label for="filter-box" class="form-label small fw-semibold mb-1">Box Talenta</label>
+                <select id="filter-box" class="form-select form-select-sm">
+                  <option value="">Semua Box Talenta</option>
+                </select>
+              </div>
+              <div class="col-sm-12 col-lg-3 d-flex gap-2">
+                <button type="button" class="btn btn-outline-primary btn-sm flex-fill text-nowrap" id="btn-toggle-adv-filter" aria-expanded="false" aria-controls="asn-advanced-filters">
+                  <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Lanjutan
+                  <span class="badge rounded-pill bg-primary text-white ms-1 d-none" id="adv-filter-count">0</span>
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm text-nowrap" id="btn-reset-filter" title="Reset seluruh filter dan pencarian">
+                  <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Reset
+                </button>
+              </div>
+            </div>
+
+            <!-- Baris Filter Lanjutan (Collapsible) -->
+            <div id="asn-advanced-filters" class="row g-2 align-items-end mt-2 pt-2 border-top d-none">
+              <div class="col-sm-6 col-lg-3">
+                <label for="filter-eselon" class="form-label small fw-semibold mb-1">Filter Eselon / Jabatan</label>
+                <select id="filter-eselon" class="form-select form-select-sm">
+                  <option value="">Semua Eselon</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label for="filter-pendidikan" class="form-label small fw-semibold mb-1">Filter Pendidikan</label>
+                <select id="filter-pendidikan" class="form-select form-select-sm">
+                  <option value="">Semua Pendidikan</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label for="filter-gender" class="form-label small fw-semibold mb-1"><i class="bi bi-gender-ambiguous text-primary me-1" aria-hidden="true"></i> Jenis Kelamin (NIP Digit 15)</label>
+                <select id="filter-gender" class="form-select form-select-sm">
+                  <option value="">Semua Jenis Kelamin</option>
+                  <option value="Pria">Pria (Laki-laki / Digit 15 = 1)</option>
+                  <option value="Wanita">Wanita (Perempuan / Digit 15 = 2)</option>
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label for="filter-mkg" class="form-label small fw-semibold mb-1"><i class="bi bi-hourglass-split text-success me-1" aria-hidden="true"></i> Masa Kerja (MKG) &amp; Kelayakan</label>
+                <select id="filter-mkg" class="form-select form-select-sm">
+                  <option value="">Semua Masa Kerja &amp; Kelayakan</option>
+                  <option value="kgb-soon">Proyeksi KGB (&le; 1 Tahun Mendatang)</option>
+                  <option value="kp-eligible">Layak Usul Naik Pangkat (PNS)</option>
+                  <option value="mkg-0-1">Masa Kerja &lt; 1 Tahun</option>
+                  <option value="mkg-1-3">Masa Kerja 1 s.d. 3 Tahun</option>
+                  <option value="mkg-3-5">Masa Kerja 3 s.d. 5 Tahun</option>
+                  <option value="mkg-gt-5">Masa Kerja &gt; 5 Tahun</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Baris Active Filter Chips -->
+            <div id="asn-active-filter-chips" class="filter-chips-bar d-none" aria-live="polite" aria-label="Filter aktif"></div>
+          </div>
+
+          <!-- Tabel Data ASN -->
+          <div class="table-responsive">
+            <table id="table-asn" class="table table-hover align-middle w-100" style="font-size: 0.88rem;">
+              <thead class="table-light">
+                <tr>
+                  <th width="3%">No</th>
+                  <th>NIP</th>
+                  <th>Nama Pegawai</th>
+                  <th>Jabatan</th>
+                  <th>Pangkat / Golongan</th>
+                  <th>Eselon</th>
+                  <th>OPD / Unit Kerja</th>
+                  <th>Pendidikan</th>
+                  <th>Status</th>
+                  <th>Tgl SK CPNS / PNS</th>
+                  <th>Box Talenta</th>
+                  <th class="admin-col">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-asn"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIEW 3: KELOLA MASTER REFERENSI (KHUSUS ADMIN) -->
+      <div id="view-master" class="app-view d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <h2 class="h5 fw-bold mb-0">Pengaturan Master Referensi</h2>
+            <small class="text-muted">Kelola daftar pilihan baku serta buat kartu referensi baru sesuai kebutuhan
+              instansi</small>
+          </div>
+          <button class="btn btn-primary btn-sm fw-semibold px-3" id="btn-open-add-category">
+            <i class="bi bi-folder-plus me-1" aria-hidden="true"></i> Tambah Kategori / Kartu Baru
+          </button>
+        </div>
+        <div class="row g-3" id="master-cards-container"></div>
+      </div>
+
+      <!-- VIEW 5: LOG AKTIVITAS (AUDIT TRAIL - KHUSUS ADMIN) -->
+      <div id="view-logs" class="app-view d-none">
+        <div class="card content-card p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-0"><i class="bi bi-clock-history me-2" style="color: var(--accent-primary);" aria-hidden="true"></i>Log Aktivitas &amp; Audit Trail</h2>
+              <small class="text-muted">Rekam jejak riwayat operasi sistem, manipulasi data kepegawaian, dan keamanan akun</small>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-outline-secondary btn-sm fw-semibold px-3" id="btn-refresh-logs">
+                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Segarkan Log
+              </button>
+              <button class="btn btn-success btn-sm fw-semibold px-3" id="btn-export-logs">
+                <i class="bi bi-file-earmark-excel-fill me-1" aria-hidden="true"></i> Ekspor Log (Excel)
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Cadangan Database & Trigger Otomatis Google Drive -->
+          <div class="d-flex flex-wrap align-items-center justify-content-between p-3 mb-3 rounded-3 border" style="background-color: var(--bg-canvas);">
+            <div class="d-flex align-items-center gap-3">
+              <div class="kpi-icon-badge" style="background-color: var(--accent-soft); color: var(--accent-primary);">
+                <i class="bi bi-cloud-check-fill" aria-hidden="true"></i>
+              </div>
+              <div>
+                <div class="fw-bold small">Pencadangan Database ke Google Drive</div>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                  Pencadangan Otomatis: <span id="auto-backup-status-text" class="fw-semibold badge bg-secondary-subtle text-secondary border">Memeriksa...</span>
+                  <span class="mx-1">|</span> Folder: <code>Backup_Bank_Data_ASN</code> (Maks. 30 file retensi)
+                </div>
+              </div>
+            </div>
+            <div class="d-flex gap-2 mt-2 mt-md-0">
+              <button class="btn btn-outline-primary btn-sm fw-semibold" id="btn-toggle-auto-backup">
+                <i class="bi bi-sliders me-1" aria-hidden="true"></i> <span id="btn-toggle-auto-backup-label">Atur Jadwal</span>
+              </button>
+              <button class="btn btn-primary btn-sm fw-semibold" id="btn-backup-now">
+                <i class="bi bi-cloud-arrow-down-fill me-1" aria-hidden="true"></i> Cadangkan Sekarang
+              </button>
+            </div>
+          </div>
+
+          <!-- Slicer & Pencarian Log -->
+          <div class="rounded-3 p-3 mb-3 border" style="background-color: var(--bg-canvas);">
+            <div class="row g-2 align-items-center">
+              <div class="col-md-5">
+                <div class="input-group input-group-sm">
+                  <span class="input-group-text bg-white"><i class="bi bi-search text-secondary" aria-hidden="true"></i></span>
+                  <label for="filter-log-search" class="visually-hidden">Cari log aktivitas</label>
+                  <input type="text" id="filter-log-search" class="form-control" placeholder="Cari berdasarkan pengguna, aksi, target, atau rincian...">
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label for="filter-log-action" class="visually-hidden">Filter jenis aksi log</label>
+                <select id="filter-log-action" class="form-select form-select-sm">
+                  <option value="">Semua Jenis Aksi</option>
+                  <option value="LOGIN">LOGIN (Sesi Pengguna)</option>
+                  <option value="TAMBAH_ASN">TAMBAH_ASN (Pegawai Baru)</option>
+                  <option value="UBAH_ASN">UBAH_ASN (Perbarui Pegawai)</option>
+                  <option value="HAPUS_ASN">HAPUS_ASN (Hapus Satuan)</option>
+                  <option value="HAPUS_MASSAL_ASN">HAPUS_MASSAL_ASN (Hapus Banyak)</option>
+                  <option value="IMPOR_MASSAL_ASN">IMPOR_MASSAL_ASN (Impor Excel)</option>
+                  <option value="KELOLA_MASTER">KELOLA_MASTER (Opsi Master)</option>
+                  <option value="KATEGORI_MASTER">KATEGORI_MASTER (Kartu Kustom)</option>
+                  <option value="PENGGUNA">PENGGUNA (Manajemen Akun)</option>
+                  <option value="PASSWORD">PASSWORD (Reset / Ubah Sandi)</option>
+                </select>
+              </div>
+              <div class="col-md-3 text-md-end text-muted small">
+                Total tercatat: <span class="fw-bold text-dark" id="log-count-badge">0</span> entri
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Log Aktivitas -->
+          <div class="table-responsive" style="max-height: 520px; overflow-y: auto;">
+            <table class="table table-hover align-middle border mb-0" style="font-size: 0.85rem;" id="table-logs">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th width="4%" class="text-center">No</th>
+                  <th width="15%">Waktu</th>
+                  <th width="18%">Pengguna</th>
+                  <th width="14%">Aksi</th>
+                  <th width="18%">Target</th>
+                  <th>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-logs">
+                <tr>
+                  <td colspan="6" class="text-center text-muted py-4">Memuat data log aktivitas...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div id="view-users" class="app-view d-none">
+        <div class="card content-card p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-0">Manajemen Akun Pengguna</h2>
+              <small class="text-muted">Kelola hak akses Admin/User, status aktif login, dan reset password
+                pengguna</small>
+            </div>
+            <button class="btn btn-primary btn-sm fw-semibold px-3" id="btn-add-user">
+              <i class="bi bi-person-plus-fill me-1" aria-hidden="true"></i> Tambah Pengguna Baru
+            </button>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table table-hover align-middle border" style="font-size: 0.9rem;">
+              <thead class="table-light">
+                <tr>
+                  <th width="12%">ID User</th>
+                  <th>Username</th>
+                  <th>Nama Lengkap</th>
+                  <th>Peran (Role)</th>
+                  <th>Status Akun</th>
+                  <th width="15%" class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-users"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+
+        </main>
+      </div><!-- /.app-main-wrapper -->
+    </div><!-- /.app-shell -->
+  </section>
+
+  <!-- Seluruh Modal Bootstrap (dikonsolidasikan di Partials_Modals.html) -->
+  <!-- ===================================================================== -->
+<!-- PARTIALS_MODALS.HTML — SELURUH 9 MODAL BOOTSTRAP APLIKASI             -->
+<!-- ===================================================================== -->
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: FORM TAMBAH / EDIT DATA ASN (KHUSUS ADMIN)                   -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="modalAsn" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h6 fw-bold mb-0" id="modalAsnTitle">Tambah Data ASN</h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form id="form-asn">
+          <div class="modal-body p-4">
+            <input type="hidden" id="asn-id">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label for="asn-nip" class="form-label small fw-semibold">NIP (18 Digit Angka) <span
+                    class="text-danger">*</span></label>
+                <input type="text" inputmode="numeric" id="asn-nip" class="form-control font-monospace" maxlength="18" pattern="\d{18}"
+                  placeholder="Contoh: 198504122010011003" required autocomplete="off">
+                <div id="asn-nip-feedback" class="form-text mt-1" style="font-size: 0.75rem;">Ketik 18 digit angka NIP resmi BKN.</div>
+              </div>
+              <div class="col-md-6">
+                <label for="asn-nama" class="form-label small fw-semibold">Nama Lengkap & Gelar <span
+                    class="text-danger">*</span></label>
+                <input type="text" id="asn-nama" class="form-control" placeholder="Masukkan nama beserta gelar"
+                  required>
+              </div>
+              <div class="col-md-6">
+                <label for="asn-jabatan" class="form-label small fw-semibold">Jabatan <span class="text-danger">*</span></label>
+                <input type="text" id="asn-jabatan" class="form-control" placeholder="Nama jabatan lengkap" required>
+              </div>
+              <div class="col-md-6">
+                <label for="asn-opd" class="form-label small fw-semibold">OPD / Unit Kerja <span class="text-danger">*</span></label>
+                <select id="asn-opd" class="form-select" required></select>
+              </div>
+              <div class="col-md-4">
+                <label for="asn-golongan" class="form-label small fw-semibold">Pangkat / Golongan <span
+                    class="text-danger">*</span></label>
+                <select id="asn-golongan" class="form-select" required></select>
+              </div>
+              <div class="col-md-4">
+                <label for="asn-eselon" class="form-label small fw-semibold">Eselon <span class="text-danger">*</span></label>
+                <select id="asn-eselon" class="form-select" required></select>
+              </div>
+              <div class="col-md-4">
+                <label for="asn-box" class="form-label small fw-semibold">Box Talenta (9-Box Matrix) <span class="text-danger">*</span></label>
+                <select id="asn-box" class="form-select" required></select>
+              </div>
+              <div class="col-md-6">
+                <label for="asn-pendidikan" class="form-label small fw-semibold">Pendidikan / Ijazah Terakhir</label>
+                <select id="asn-pendidikan" class="form-select"></select>
+              </div>
+              <div class="col-md-6">
+                <label for="asn-status-pegawai" class="form-label small fw-semibold">Status Kepegawaian</label>
+                <select id="asn-status-pegawai" class="form-select"></select>
+              </div>
+              <div class="col-md-6">
+                <label for="asn-tgl-cpns" class="form-label small fw-semibold" id="label-asn-tgl-cpns">Tanggal SK CPNS</label>
+                <input type="date" id="asn-tgl-cpns" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label for="asn-tgl-pns" class="form-label small fw-semibold" id="label-asn-tgl-pns">Tanggal SK PNS (100%)</label>
+                <input type="date" id="asn-tgl-pns" class="form-control">
+              </div>
+              <!-- Panel Kalkulasi Realtime Masa Kerja Golongan (MKG) & Proyeksi -->
+              <div class="col-12 mt-1">
+                <div class="card p-2 border-primary-subtle bg-light small" id="box-mkg-realtime">
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                      <span class="text-secondary fw-semibold"><i class="bi bi-hourglass-split text-primary me-1"></i>Masa Kerja (MKG):</span>
+                      <b class="text-primary ms-1" id="mkg-calc-display">-</b>
+                    </div>
+                    <div>
+                      <span class="text-secondary fw-semibold"><i class="bi bi-cash-stack text-success me-1"></i>Jadwal KGB Berikutnya:</span>
+                      <b class="text-dark ms-1" id="mkg-next-kgb">-</b>
+                    </div>
+                    <div>
+                      <span class="text-secondary fw-semibold"><i class="bi bi-award text-info me-1"></i>Jadwal Naik Pangkat:</span>
+                      <b class="text-dark ms-1" id="mkg-next-kp">-</b>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <!-- Dynamic Custom Attributes Form Container -->
+            <div id="asn-custom-fields-container" class="row g-3 mt-1"></div>
+          </div>
+          <div class="modal-footer bg-light d-flex justify-content-between">
+            <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="btn-modal-print-profile">
+              <i class="bi bi-printer-fill me-1"></i> Cetak Lembar Biodata (PDF)
+            </button>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-info btn-sm px-3" id="btn-modal-open-earsip">
+                <i class="bi bi-folder2-open me-1"></i> E-Arsip Digital
+              </button>
+              <button type="button" class="btn btn-outline-primary btn-sm px-3" id="btn-modal-open-riwayat">
+                <i class="bi bi-journal-bookmark-fill me-1"></i> Riwayat Karir
+              </button>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+              <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="btn-save-asn">
+                <i class="bi bi-check2-circle me-1"></i> Simpan Data
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: GANTI PASSWORD MANDIRI (SEMUA ROLE)                          -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="modalOwnPassword" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h6 fw-bold mb-0"><i class="bi bi-key-fill me-1" aria-hidden="true"></i> Ganti Password Akun Saya</h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form id="form-own-password">
+          <div class="modal-body p-4">
+            <div class="mb-3">
+              <label for="own-old-pwd" class="form-label small fw-semibold">Password Saat Ini <span class="text-danger">*</span></label>
+              <input type="password" id="own-old-pwd" class="form-control" placeholder="Masukkan password lama"
+                required>
+            </div>
+            <div class="mb-3">
+              <label for="own-new-pwd" class="form-label small fw-semibold">Password Baru <span class="text-danger">*</span></label>
+              <input type="password" id="own-new-pwd" class="form-control" minlength="6"
+                placeholder="Minimal 6 karakter" required>
+            </div>
+            <div class="mb-1">
+              <label for="own-confirm-pwd" class="form-label small fw-semibold">Konfirmasi Password Baru <span
+                  class="text-danger">*</span></label>
+              <input type="password" id="own-confirm-pwd" class="form-control" minlength="6"
+                placeholder="Ketik ulang password baru" required>
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="btn-save-own-pwd">
+              <i class="bi bi-shield-check me-1"></i> Perbarui Password
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: TAMBAH / EDIT AKUN PENGGUNA & RESET SANDI (KHUSUS ADMIN)     -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="modalUserAccount" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h6 fw-bold mb-0" id="modalUserTitle">Tambah Pengguna Baru</h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form id="form-user-account">
+          <div class="modal-body p-4">
+            <input type="hidden" id="usr-id">
+            <div class="mb-3">
+              <label for="usr-username" class="form-label small fw-semibold">Username Login <span class="text-danger">*</span></label>
+              <input type="text" id="usr-username" class="form-control" placeholder="Contoh: kasubbag_umum" required>
+              <div class="form-text" style="font-size: 0.75rem;">Tanpa spasi (3-30 karakter huruf/angka/garis bawah).
+              </div>
+            </div>
+            <div class="mb-3">
+              <label for="usr-nama" class="form-label small fw-semibold">Nama Lengkap Pengguna <span
+                  class="text-danger">*</span></label>
+              <input type="text" id="usr-nama" class="form-control" placeholder="Contoh: Hendra Wijaya, S.Sos."
+                required>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label for="usr-role" class="form-label small fw-semibold">Hak Akses (Role) <span class="text-danger">*</span></label>
+                <select id="usr-role" class="form-select" required>
+                  <option value="user">User (Hanya Lihat &amp; Ekspor)</option>
+                  <option value="operator_opd">Operator OPD (Kelola 1 / Beberapa Unit Kerja)</option>
+                  <option value="admin">Admin (Akses Penuh Semua OPD)</option>
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label for="usr-status" class="form-label small fw-semibold">Status Akun <span class="text-danger">*</span></label>
+                <select id="usr-status" class="form-select" required>
+                  <option value="Aktif">Aktif</option>
+                  <option value="Nonaktif">Nonaktif</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-3 d-none" id="usr-opd-wrapper">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="form-label small fw-semibold mb-0">Unit Kerja (OPD) Akses <span class="text-danger">*</span></label>
+                <span class="badge bg-info text-dark" id="usr-opd-count">0 OPD dipilih</span>
+              </div>
+              <input type="text" id="usr-opd-search" class="form-control form-control-sm mb-2" placeholder="Cari nama OPD / unit kerja...">
+              <div id="usr-opd-checklist" class="border rounded p-2 bg-body-tertiary" style="max-height: 190px; overflow-y: auto;"></div>
+              <div class="form-text" style="font-size: 0.75rem;">
+                Anda dapat memilih 1 atau beberapa OPD sekaligus. OPD yang sedang dipegang operator aktif lain otomatis terkunci (eksklusif 1 OPD = 1 Operator).
+              </div>
+            </div>
+            <div class="mb-1">
+              <label for="usr-password" class="form-label small fw-semibold" id="usr-pwd-label">Password <span
+                  class="text-danger">*</span></label>
+              <input type="password" id="usr-password" class="form-control" placeholder="Minimal 6 karakter">
+              <div class="form-text" id="usr-pwd-hint" style="font-size: 0.75rem;">Password otomatis dienkripsi dengan
+                SHA-256.</div>
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="btn-save-user">
+              <i class="bi bi-check2-circle me-1"></i> Simpan Akun
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: UNDUH TEMPLATE & IMPOR MASSAL EXCEL/CSV (KHUSUS ADMIN)       -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="modalImportAsn" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h6 fw-bold mb-0">
+            <i class="bi bi-file-earmark-arrow-up-fill text-warning me-1" aria-hidden="true"></i> Impor Massal Data ASN (Excel / CSV)
+          </h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- Info Ruang Lingkup Operator OPD -->
+          <div class="alert alert-info py-2 px-3 mb-3 small d-none" id="import-opd-scope-banner">
+            <i class="bi bi-shield-lock-fill me-1"></i>
+            <strong>Mode Operator OPD:</strong> Impor Excel/CSV hanya memproses baris pegawai pada unit kerja kewenangan Anda (<span id="import-opd-scope-list" class="fw-semibold"></span>). Baris OPD lain akan dilewati otomatis.
+          </div>
+
+          <!-- Langkah 1: Unduh Template -->
+          <div
+            class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 mb-3">
+            <div class="small">
+              <strong>Langkah 1:</strong> Gunakan template resmi agar susunan kolom & format teks NIP 18 digit sesuai.
+            </div>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold" id="btn-download-template">
+              <i class="bi bi-download me-1"></i> Unduh Template (.xlsx)
+            </button>
+          </div>
+
+          <!-- Langkah 2: Pilih File & Mode Duplikat -->
+          <div class="row g-3 mb-3">
+            <div class="col-md-7">
+              <label for="import-file-input" class="form-label small fw-semibold">Langkah 2: Pilih File Excel / CSV <span
+                  class="text-danger">*</span></label>
+              <input type="file" id="import-file-input" class="form-control form-control-sm" accept=".xlsx,.xls,.csv">
+            </div>
+            <div class="col-md-5">
+              <label for="import-duplicate-mode" class="form-label small fw-semibold">Jika NIP Sudah Ada di Database:</label>
+              <select id="import-duplicate-mode" class="form-select form-select-sm">
+                <option value="skip">Lewati baris (Jangan ubah data lama)</option>
+                <option value="update">Timpa / Perbarui dengan data Excel</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Ringkasan & Pratinjau Baca File -->
+          <div id="import-preview-box" class="d-none">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <span class="small fw-bold text-secondary">Pratinjau Pembacaan File:</span>
+              <span class="badge bg-info text-dark" id="import-row-counter">0 baris terbaca</span>
+            </div>
+            <div class="table-responsive border rounded" style="max-height: 220px;">
+              <table class="table table-sm table-striped align-middle mb-0" style="font-size: 0.78rem;">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th>Baris</th>
+                    <th>Status Cek</th>
+                    <th>NIP</th>
+                    <th>Nama</th>
+                    <th>Jabatan</th>
+                    <th>Golongan</th>
+                    <th>Eselon</th>
+                    <th>OPD</th>
+                    <th>Box Talenta</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-import-preview"></tbody>
+              </table>
+            </div>
+            <div class="form-text mt-1" style="font-size: 0.74rem;">
+              * Menampilkan hingga 20 baris pertama sebagai sampel pengecekan sebelum disimpan ke database.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+          <button type="button" class="btn btn-primary btn-sm px-4 fw-semibold" id="btn-process-import" disabled>
+            <i class="bi bi-cloud-check-fill me-1"></i> Proses Impor Sekarang
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: TAMBAH KATEGORI / KARTU MASTER REFERENSI BARU (KHUSUS ADMIN) -->
+  <!-- ===================================================================== -->
+  <div class="modal fade" id="modalAddMasterCategory" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h6 fw-bold mb-0">
+            <i class="bi bi-folder-plus text-warning me-1" aria-hidden="true"></i> Tambah Kategori Referensi Baru
+          </h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <form id="form-add-category">
+          <div class="modal-body p-4">
+            <div class="mb-3">
+              <label for="cat-title-input" class="form-label small fw-semibold">Nama Kategori / Judul Kartu <span
+                  class="text-danger">*</span></label>
+              <input type="text" id="cat-title-input" class="form-control"
+                placeholder="Contoh: Status Kepegawaian, Jenjang Pendidikan, Lokasi Gedung" required maxlength="50">
+              <div class="form-text" style="font-size: 0.75rem;">Kolom ini otomatis dibuat di Sheet Master_Referensi.
+              </div>
+            </div>
+            <div class="mb-1">
+              <label for="cat-icon-select" class="form-label small fw-semibold">Pilih Ikon Kartu</label>
+              <select id="cat-icon-select" class="form-select form-select-sm">
+                <option value="bi-folder2">Folder Referensi Umum</option>
+                <option value="bi-mortarboard">Pendidikan / Ijazah</option>
+                <option value="bi-person-badge">Status / Identitas ASN</option>
+                <option value="bi-geo-alt">Wilayah / Lokasi Kerja</option>
+                <option value="bi-briefcase">Kepegawaian / Profesi</option>
+                <option value="bi-tags">Tag / Klasifikasi</option>
+                <option value="bi-bookmark-star">Klasifikasi Khusus</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+            <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="btn-save-category">
+              <i class="bi bi-check2-circle me-1"></i> Buat Kategori Sekarang
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Rincian Pengingat Jatuh Tempo (Kontrak PPPK & KGB) -->
+  <div class="modal fade" id="modalAlertDetails" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content shadow-lg border-0">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h5 fw-bold mb-0">
+            <i class="bi bi-alarm-fill text-warning me-2" aria-hidden="true"></i>Pengingat Jatuh Tempo (Kontrak PPPK &amp; KGB)
+          </h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- Stat Ringkasan Urgensi -->
+          <div class="row g-2 mb-3 text-center">
+            <div class="col-6 col-md-3">
+              <div class="card p-2 border-danger bg-danger bg-opacity-10">
+                <div class="text-danger fw-bold small"><i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>Darurat (&le;30 Hari)</div>
+                <div class="h4 fw-bold tabular-nums mb-0 text-danger mt-1" id="stat-alert-darurat">0</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card p-2 border-warning bg-warning bg-opacity-10">
+                <div class="text-warning-emphasis fw-bold small"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Siaga (31-60 Hari)</div>
+                <div class="h4 fw-bold tabular-nums mb-0 text-warning-emphasis mt-1" id="stat-alert-siaga">0</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card p-2 border-info bg-info bg-opacity-10">
+                <div class="text-info-emphasis fw-bold small"><i class="bi bi-info-circle-fill me-1" aria-hidden="true"></i>Waspada (61-90 Hari)</div>
+                <div class="h4 fw-bold tabular-nums mb-0 text-info-emphasis mt-1" id="stat-alert-waspada">0</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="card p-2 border-secondary bg-secondary bg-opacity-10">
+                <div class="text-secondary fw-bold small"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Lewat Jatuh Tempo</div>
+                <div class="h4 fw-bold tabular-nums mb-0 text-secondary mt-1" id="stat-alert-kadaluarsa">0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filter Bar Khusus Modal Alert -->
+          <div class="bg-light p-3 rounded-3 border mb-3">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4">
+                <label for="alert-filter-type" class="form-label small fw-semibold mb-1">Jenis Pengingat</label>
+                <select id="alert-filter-type" class="form-select form-select-sm">
+                  <option value="">Semua Jenis (Kontrak PPPK & KGB)</option>
+                  <option value="Kontrak PPPK">Khusus Kontrak Kerja PPPK</option>
+                  <option value="KGB">Khusus Kenaikan Gaji Berkala (KGB)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="alert-filter-urgency" class="form-label small fw-semibold mb-1">Tingkat Urgensi</label>
+                <select id="alert-filter-urgency" class="form-select form-select-sm">
+                  <option value="">Semua Tingkat Urgensi</option>
+                  <option value="Darurat">Darurat (&le; 30 Hari)</option>
+                  <option value="Siaga">Siaga (31 - 60 Hari)</option>
+                  <option value="Waspada">Waspada (61 - 90 Hari)</option>
+                  <option value="Kadaluarsa">Lewat Jatuh Tempo / Kadaluarsa</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label for="alert-filter-opd" class="form-label small fw-semibold mb-1">Filter OPD</label>
+                <select id="alert-filter-opd" class="form-select form-select-sm">
+                  <option value="">Semua OPD</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabel Rincian Pegawai Jatuh Tempo -->
+          <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+            <table class="table table-hover table-sm align-middle w-100" id="table-alert-details" style="font-size: 0.86rem;">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th width="4%" class="text-center">No</th>
+                  <th>NIP Pegawai</th>
+                  <th>Nama Pegawai</th>
+                  <th>OPD / Unit Kerja</th>
+                  <th>Jenis Pengingat</th>
+                  <th>Tgl Jatuh Tempo</th>
+                  <th class="text-center">Status Sisa Waktu</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-alert-details">
+                <tr><td colspan="8" class="text-center py-4 text-muted">Memuat data pengingat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer bg-light d-flex justify-content-between">
+          <div class="text-muted small">
+            <i class="bi bi-info-circle me-1"></i>Data otomatis dihitung berdasarkan Tanggal SK dan siklus regulasi BKN.
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-success btn-sm px-3 fw-semibold" id="btn-export-alerts-excel">
+              <i class="bi bi-file-earmark-excel-fill me-1"></i> Ekspor Tindak Lanjut (.xlsx)
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-semibold admin-only d-none" id="btn-toggle-auto-alert" title="Jadwal kirim email otomatis setiap Senin 08:00 WIB">
+              <i class="bi bi-calendar2-week me-1"></i> <span id="btn-toggle-auto-alert-label">Jadwal Mingguan</span>
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm px-3 fw-semibold admin-only d-none" id="btn-send-alert-email">
+              <i class="bi bi-envelope-at-fill me-1"></i> Kirim Rekap Sekarang
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PANDUAN FORMAT SIASN BKN -->
+  <div class="modal fade" id="modalSiasnGuide" tabindex="-1" aria-labelledby="modalSiasnGuideLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content shadow border-0">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <h2 class="modal-title h5 fw-bold mb-0" id="modalSiasnGuideLabel">
+            <i class="bi bi-cloud-arrow-up-fill me-2" aria-hidden="true"></i> Standar Format Nominatif SIASN BKN
+          </h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="alert alert-info border-0 shadow-sm d-flex align-items-center mb-3">
+            <i class="bi bi-info-circle-fill fs-3 text-info me-3" aria-hidden="true"></i>
+            <div>
+              <div class="fw-bold">Kompatibilitas Sistem Informasi ASN BKN</div>
+              <small>File hasil ekspor ini telah disesuaikan dengan struktur nominatif resmi BKN untuk sinkronisasi MyASN, SAPK, dan SIASN Pemerintah Kabupaten Lebong.</small>
+            </div>
+          </div>
+
+          <h3 class="h6 fw-bold text-dark border-bottom pb-2 mb-3"><i class="bi bi-table me-2 text-primary" aria-hidden="true"></i>Pemetaan Kolom &amp; Karakteristik Data</h3>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th style="width: 5%">No</th>
+                  <th style="width: 25%">Nama Kolom SIASN</th>
+                  <th style="width: 35%">Sumber / Transformasi Sistem</th>
+                  <th style="width: 35%">Format / Contoh Nilai</th>
+                </tr>
+              </thead>
+              <tbody class="small">
+                <tr>
+                  <td class="text-center">1</td>
+                  <td><code class="fw-bold">NIP_BARU</code></td>
+                  <td>18 Digit NIP (Anatomi Baku BKN)</td>
+                  <td>Dipaksa tipe teks string murni (mencegah notasi ilmiah <code>1.99E+17</code>)</td>
+                </tr>
+                <tr>
+                  <td class="text-center">2</td>
+                  <td><code class="fw-bold">NIP_LAMA</code></td>
+                  <td>9 Digit (Jika Ada)</td>
+                  <td><code>-</code></td>
+                </tr>
+                <tr>
+                  <td class="text-center">3</td>
+                  <td><code class="fw-bold">GELAR_DEPAN</code></td>
+                  <td>Diekstraksi dari Nama Pegawai</td>
+                  <td><code>Dr., Drs., Ir., H., Hj.</code> (atau kosong)</td>
+                </tr>
+                <tr>
+                  <td class="text-center">4</td>
+                  <td><code class="fw-bold">NAMA_MURNI</code></td>
+                  <td>Nama asli tanpa gelar depan/belakang</td>
+                  <td>Contoh: <code>POPI KARLENA</code></td>
+                </tr>
+                <tr>
+                  <td class="text-center">5</td>
+                  <td><code class="fw-bold">GELAR_BELAKANG</code></td>
+                  <td>Diekstraksi dari pemisah koma gelar</td>
+                  <td>Contoh: <code>S.Pd, S.E., M.M.</code></td>
+                </tr>
+                <tr>
+                  <td class="text-center">6</td>
+                  <td><code class="fw-bold">TANGGAL_LAHIR</code></td>
+                  <td>8 digit pertama NIP</td>
+                  <td>Format ISO <code>YYYY-MM-DD</code> (contoh: <code>1995-11-07</code>)</td>
+                </tr>
+                <tr>
+                  <td class="text-center">7</td>
+                  <td><code class="fw-bold">JENIS_KELAMIN</code></td>
+                  <td>Digit ke-15 NIP</td>
+                  <td><code>L</code> (Laki-laki) atau <code>P</code> (Perempuan)</td>
+                </tr>
+                <tr>
+                  <td class="text-center">8</td>
+                  <td><code class="fw-bold">STATUS_KEDUDUKAN</code></td>
+                  <td>Kedudukan pegawai</td>
+                  <td><code>Aktif</code></td>
+                </tr>
+                <tr>
+                  <td class="text-center">9</td>
+                  <td><code class="fw-bold">STATUS_KEPEGAWAIAN</code></td>
+                  <td>Jenis ASN</td>
+                  <td><code>PNS</code>, <code>PPPK</code>, atau <code>CPNS</code></td>
+                </tr>
+                <tr>
+                  <td class="text-center">10</td>
+                  <td><code class="fw-bold">MK_TAHUN & MK_BULAN</code></td>
+                  <td>Engine Kalkulator MKG Fase 3</td>
+                  <td>Angka masa kerja golongan riil saat ini</td>
+                </tr>
+                <tr>
+                  <td class="text-center">11</td>
+                  <td><code class="fw-bold">PROYEKSI_KGB</code></td>
+                  <td>Engine Kelayakan Berkala Fase 3</td>
+                  <td>Estimasi jatuh tempo KGB berikutnya (2 tahunan)</td>
+                </tr>
+                <tr>
+                  <td class="text-center">12</td>
+                  <td><code class="fw-bold">INSTANSI_INDUK</code></td>
+                  <td>Pemerintah Daerah</td>
+                  <td><code>Pemerintah Kab. Lebong</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-light p-3 rounded mt-3 border">
+            <div class="fw-bold text-secondary mb-1"><i class="bi bi-lightbulb-fill text-warning me-1"></i> Tips Penggunaan:</div>
+            <ul class="small text-muted mb-0 ps-3">
+              <li>Pilih opsi <b>.xlsx</b> untuk pengarsipan dan peninjauan di Microsoft Excel (formula & lebar kolom otomatis).</li>
+              <li>Pilih opsi <b>.csv</b> untuk impor langsung ke portal layanan BKN (menggunakan karakter pemisah titik-koma <code>;</code> dan encoding UTF-8 dengan BOM).</li>
+              <li>Hasil ekspor otomatis mengikuti <b>filter & pencarian aktif</b> pada tabel Bank Data ASN.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+          <button type="button" class="btn btn-success btn-sm fw-semibold" id="btn-quick-export-siasn-xlsx">
+            <i class="bi bi-file-earmark-excel me-1"></i> Unduh Sekarang (.xlsx)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL E-ARSIP BERKAS DIGITAL ASN -->
+  <div class="modal fade" id="modalEArsip" tabindex="-1" aria-labelledby="modalEArsipLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content shadow border-0">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <div class="d-flex align-items-center">
+            <i class="bi bi-folder2-open fs-3 me-2" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title h5 fw-bold mb-0" id="modalEArsipLabel">Manajemen E-Arsip Berkas Digital ASN</h2>
+              <small class="opacity-75" id="earsip-asn-subtitle">Pemerintah Kabupaten Lebong &bull; Sinkronisasi Google Drive BKPSDM</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4">
+          <!-- ASN Info Header & Progress Kelengkapan -->
+          <div class="card border-0 shadow-sm mb-4 bg-light">
+            <div class="card-body p-3">
+              <div class="row align-items-center">
+                <div class="col-md-7">
+                  <div class="d-flex align-items-center gap-2 mb-1">
+                    <h6 class="fw-bold text-dark mb-0 fs-5" id="earsip-pegawai-nama">-</h6>
+                    <span class="badge bg-secondary rounded-pill" id="earsip-pegawai-jenis">ASN</span>
+                  </div>
+                  <div class="small text-muted mt-2">
+                    <span class="me-3"><i class="bi bi-credit-card-2-front me-1 text-primary"></i>NIP: <b id="earsip-pegawai-nip" class="text-dark">-</b></span>
+                    <span class="me-3"><i class="bi bi-briefcase me-1 text-success"></i>Jabatan: <b id="earsip-pegawai-jabatan" class="text-dark">-</b></span>
+                    <span class="d-block d-sm-inline mt-1 mt-sm-0"><i class="bi bi-building me-1 text-info"></i>Unit Kerja: <b id="earsip-pegawai-opd" class="text-dark">-</b></span>
+                  </div>
+                </div>
+                <div class="col-md-5 mt-3 mt-md-0">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-bold text-secondary"><i class="bi bi-shield-check me-1 text-success"></i>Kelengkapan 6 Berkas Pokok</span>
+                    <span class="badge bg-primary rounded-pill px-3" id="earsip-progress-badge">0 / 6 Berkas (0%)</span>
+                  </div>
+                  <div class="progress" style="height: 10px;">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated bg-success" id="earsip-progress-bar" role="progressbar" style="width: 0%"></div>
+                  </div>
+                  <div class="d-flex justify-content-between align-items-center mt-1">
+                    <span id="earsip-folder-link-container"></span>
+                    <small class="text-muted fw-semibold" id="earsip-total-files-count">Total: 0 berkas</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-4">
+            <!-- Kolom Kiri: Tabel Daftar Berkas & Status Checklist -->
+            <div class="col-lg-7">
+              <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center border-bottom">
+                  <h6 class="fw-bold text-dark mb-0"><i class="bi bi-files text-primary me-2"></i>Daftar Berkas Terunggah</h6>
+                  <button type="button" class="btn btn-outline-secondary btn-sm py-1 px-2" id="btn-refresh-earsip" title="Segarkan Berkas">
+                    <i class="bi bi-arrow-clockwise"></i> Muat Ulang
+                  </button>
+                </div>
+                <div class="card-body p-0">
+                  <div class="table-responsive" style="max-height: 420px; overflow-y: auto;">
+                    <table class="table table-hover align-middle mb-0" id="table-earsip-files">
+                      <thead class="table-light sticky-top">
+                        <tr class="small text-uppercase text-secondary">
+                          <th style="width: 34%">Kategori Dokumen</th>
+                          <th style="width: 36%">Nama File & Info</th>
+                          <th style="width: 15%">Status</th>
+                          <th style="width: 15%" class="text-center">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody class="small" id="tbody-earsip-files">
+                        <!-- Rendered dynamically -->
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Kolom Kanan: Form Upload Berkas Baru -->
+            <div class="col-lg-5">
+              <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-white py-3 border-bottom">
+                  <h6 class="fw-bold text-dark mb-0"><i class="bi bi-cloud-arrow-up-fill text-primary me-2"></i>Unggah Dokumen Baru</h6>
+                </div>
+                <div class="card-body p-3">
+                  <form id="form-upload-earsip">
+                    <div class="mb-3">
+                      <label for="earsip-select-kategori" class="form-label small fw-bold">Kategori Dokumen <span class="text-danger">*</span></label>
+                      <select class="form-select form-select-sm" id="earsip-select-kategori" required>
+                        <option value="">-- Pilih Jenis Dokumen --</option>
+                        <option value="SK CPNS / Pengangkatan PPPK">1. SK CPNS / Pengangkatan PPPK</option>
+                        <option value="SK PNS / Perjanjian Kerja PPPK">2. SK PNS / Perjanjian Kerja PPPK</option>
+                        <option value="SK Kenaikan Pangkat (KP)">3. SK Kenaikan Pangkat (KP) Terakhir</option>
+                        <option value="SK Kenaikan Gaji Berkala (KGB)">4. SK Kenaikan Gaji Berkala (KGB) Terakhir</option>
+                        <option value="Ijazah & Transkrip">5. Ijazah & Transkrip Pendidikan Terakhir</option>
+                        <option value="Penilaian Kinerja (SKP)">6. Penilaian Kinerja Pegawai (SKP)</option>
+                        <option value="KTP & Kartu Keluarga">7. KTP & Kartu Keluarga</option>
+                        <option value="Karpeg / Taspen / BPJS">8. Karpeg / Kartu Peserta Taspen / BPJS</option>
+                        <option value="Sertifikat Diklat & Pelatihan">9. Sertifikat Diklat & Pelatihan</option>
+                        <option value="Dokumen Lainnya">10. Dokumen Pendukung Lainnya</option>
+                      </select>
+                    </div>
+
+                    <div class="mb-3">
+                      <label for="earsip-file-input" class="form-label small fw-bold">Pilih File Dokumen <span class="text-danger">*</span></label>
+                      <input type="file" class="form-control form-control-sm" id="earsip-file-input" accept=".pdf,.jpg,.jpeg,.png,.docx,.doc" required>
+                      <div class="d-flex justify-content-between text-muted small mt-1">
+                        <span>Format: <b>PDF, JPG, PNG, DOCX</b></span>
+                        <span>Maks: <b>10 MB</b></span>
+                      </div>
+                    </div>
+
+                    <div class="mb-3">
+                      <label for="earsip-input-catatan" class="form-label small fw-bold">Keterangan / Catatan Tambahan</label>
+                      <input type="text" class="form-control form-control-sm" id="earsip-input-catatan" placeholder="Contoh: SK Pangkat Gol. III/b Terbit BKN 2024">
+                    </div>
+
+                    <div class="alert alert-light border small text-muted mb-3 py-2">
+                      <i class="bi bi-shield-check text-success me-1"></i>
+                      Berkas disimpan rapi di folder Google Drive BKPSDM Lebong: <code>/E-Arsip Bank Data ASN Lebong/{NIP}_{Nama}/</code>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold py-2" id="btn-submit-upload-earsip">
+                      <i class="bi bi-cloud-arrow-up-fill me-1"></i> Unggah Dokumen ke Google Drive
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2 d-flex justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+          <a href="#" target="_blank" class="btn btn-outline-primary btn-sm fw-semibold d-none" id="btn-open-asn-drive-folder">
+            <i class="bi bi-folder2-open me-1"></i> Buka Folder Pegawai di Google Drive
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL POPUP PROFIL CEPAT ASN (DASHBOARD) -->
+  <div class="modal fade" id="modalDashboardAsnProfile" tabindex="-1" aria-labelledby="modalDashboardAsnProfileLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-person-badge-fill fs-3 me-1" aria-hidden="true"></i>
+            <div>
+              <h2 class="modal-title h5 fw-bold mb-0" id="modalDashboardAsnProfileLabel">Biodata &amp; Profil Aparatur Sipil Negara</h2>
+              <small class="opacity-75">Sistem Informasi Bank Data ASN &bull; BKPSDM Kabupaten Lebong</small>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4 bg-light">
+          <!-- Header Pegawai Card -->
+          <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center gap-3">
+                <div id="dash-modal-avatar" class="rounded-circle fw-bold d-flex align-items-center justify-content-center shadow-sm" style="width: 56px; height: 56px; font-size: 1.3rem; background-color: var(--accent-primary); color: var(--primary-foreground);">
+                  ASN
+                </div>
+                <div class="flex-grow-1">
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <h3 class="h5 fw-bold text-dark mb-0" id="dash-modal-nama">-</h3>
+                    <span class="badge bg-primary rounded-pill px-2" id="dash-modal-jenis">-</span>
+                    <span class="badge rounded-pill px-2" id="dash-modal-gender-badge">-</span>
+                  </div>
+                  <div class="small text-muted font-monospace">
+                    <i class="bi bi-credit-card-2-front me-1 text-primary" aria-hidden="true"></i>NIP: <b id="dash-modal-nip" class="text-dark">-</b>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rincian Data Pegawai (Grid Table) -->
+          <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white py-2 border-bottom">
+              <h4 class="h6 fw-bold mb-0 text-dark small text-uppercase"><i class="bi bi-info-circle me-1 text-primary" aria-hidden="true"></i>Rincian Informasi Kepegawaian</h4>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle mb-0" style="font-size: 0.85rem;">
+                  <tbody>
+                    <tr>
+                      <td style="width: 25%" class="bg-light fw-bold text-secondary">Jabatan Saat Ini</td>
+                      <td style="width: 35%" id="dash-modal-jabatan" class="fw-semibold text-dark">-</td>
+                      <td style="width: 20%" class="bg-light fw-bold text-secondary">Pangkat / Golongan</td>
+                      <td style="width: 20%" id="dash-modal-golongan">-</td>
+                    </tr>
+                    <tr>
+                      <td class="bg-light fw-bold text-secondary">Unit Kerja (OPD)</td>
+                      <td id="dash-modal-opd" class="fw-semibold text-dark">-</td>
+                      <td class="bg-light fw-bold text-secondary">Jenjang Eselon</td>
+                      <td id="dash-modal-eselon">-</td>
+                    </tr>
+                    <tr>
+                      <td class="bg-light fw-bold text-secondary">Pendidikan Terakhir</td>
+                      <td id="dash-modal-pendidikan">-</td>
+                      <td class="bg-light fw-bold text-secondary">Kotak Talenta (9-Box)</td>
+                      <td id="dash-modal-box">-</td>
+                    </tr>
+                    <tr>
+                      <td class="bg-light fw-bold text-secondary">Tanggal Lahir / Usia</td>
+                      <td id="dash-modal-ttl">-</td>
+                      <td class="bg-light fw-bold text-secondary">Masa Kerja (MKG)</td>
+                      <td id="dash-modal-mkg" class="fw-semibold text-primary">-</td>
+                    </tr>
+                    <tr>
+                      <td class="bg-light fw-bold text-secondary" id="dash-modal-lbl-sk-awal">TMT Pengangkatan</td>
+                      <td id="dash-modal-tmt-awal">-</td>
+                      <td class="bg-light fw-bold text-secondary">Proyeksi KGB Berikutnya</td>
+                      <td id="dash-modal-proyeksi-kgb" class="fw-semibold text-success">-</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- Alert Kelayakan KGB & KP jika relevan -->
+          <div id="dash-modal-alert-box" class="alert alert-info border-0 shadow-sm py-2 px-3 small d-none mb-0">
+            <i class="bi bi-bell-fill me-1 text-info"></i>
+            <span id="dash-modal-alert-text">-</span>
+          </div>
+        </div>
+        <div class="modal-footer bg-white py-2 d-flex justify-content-between">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" id="btn-dash-modal-view-table">
+              <i class="bi bi-table me-1"></i> Lihat di Tabel Master
+            </button>
+            <button type="button" class="btn btn-outline-info btn-sm fw-semibold" id="btn-dash-modal-open-earsip">
+              <i class="bi bi-folder2-open me-1"></i> E-Arsip Digital
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold" id="btn-dash-modal-open-riwayat">
+              <i class="bi bi-journal-bookmark-fill me-1"></i> Riwayat Karir
+            </button>
+            <button type="button" class="btn btn-danger btn-sm fw-semibold" id="btn-dash-modal-print-pdf">
+              <i class="bi bi-printer-fill me-1"></i> Cetak PDF 1 Lembar
+            </button>
+            <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark admin-only d-none" id="btn-dash-modal-edit-asn">
+              <i class="bi bi-pencil-square me-1"></i> Edit Data
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TEMPAT SAMPAH / SOFT DELETE DATA ASN (KHUSUS ADMIN) -->
+  <div class="modal fade" id="modalTrashAsn" tabindex="-1" aria-labelledby="modalTrashAsnLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <h2 class="modal-title h5 fw-bold mb-0" id="modalTrashAsnLabel">
+            <i class="bi bi-trash3-fill text-warning me-2" aria-hidden="true"></i>Tempat Sampah Data ASN (Soft Delete)
+          </h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="alert alert-light border small mb-3">
+            <i class="bi bi-info-circle-fill text-primary me-1"></i>
+            Data ASN yang dihapus dipindahkan ke <code>Trash_ASN</code> terlebih dahulu sehingga dapat dipulihkan jika terjadi kesalahan hapus.
+          </div>
+          <div class="table-responsive" style="max-height: 420px;">
+            <table class="table table-hover table-sm align-middle mb-0" style="font-size: 0.85rem;">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th>NIP</th>
+                  <th>Nama Pegawai</th>
+                  <th>Jabatan &amp; OPD</th>
+                  <th>Dihapus Oleh</th>
+                  <th>Waktu Hapus</th>
+                  <th class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-trash-asn">
+                <tr><td colspan="6" class="text-center text-muted py-4">Memuat data Tempat Sampah...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RIWAYAT KARIR & SK PEGAWAI -->
+  <div class="modal fade" id="modalRiwayatKarir" tabindex="-1" aria-labelledby="modalRiwayatKarirLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <div>
+            <h2 class="modal-title h5 fw-bold mb-0" id="modalRiwayatKarirLabel">
+              <i class="bi bi-journal-bookmark-fill text-warning me-2" aria-hidden="true"></i>Riwayat Karir &amp; Penetapan SK Pegawai
+            </h2>
+            <small class="opacity-75" id="riwayat-pegawai-subtitle">-</small>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-4">
+          <div class="row g-4">
+            <div class="col-lg-7">
+              <div class="table-responsive border rounded" style="max-height: 420px;">
+                <table class="table table-hover table-sm align-middle mb-0" style="font-size: 0.84rem;">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th>Jenis</th>
+                      <th>TMT / Tgl SK</th>
+                      <th>Nomor SK &amp; Uraian</th>
+                      <th class="text-center editor-only d-none">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-riwayat-karir">
+                    <tr><td colspan="4" class="text-center text-muted py-4">Memuat riwayat karir...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="col-lg-5 editor-only d-none">
+              <div class="card border shadow-sm">
+                <div class="card-header bg-light py-2 fw-bold small">
+                  <i class="bi bi-plus-circle text-primary me-1"></i>Catat Riwayat SK Baru
+                </div>
+                <div class="card-body p-3">
+                  <form id="form-riwayat-karir">
+                    <div class="mb-2">
+                      <label for="rwy-jenis" class="form-label small fw-semibold mb-1">Jenis Riwayat <span class="text-danger">*</span></label>
+                      <select id="rwy-jenis" class="form-select form-select-sm" required>
+                        <option value="Kenaikan Pangkat">Kenaikan Pangkat (KP)</option>
+                        <option value="Mutasi / Jabatan">Mutasi / Pelantikan Jabatan</option>
+                        <option value="KGB">Kenaikan Gaji Berkala (KGB)</option>
+                        <option value="Perpanjangan PPPK">Perpanjangan Kontrak PPPK</option>
+                        <option value="Pendidikan / Gelar">Penyesuaian Ijazah / Gelar</option>
+                        <option value="Lainnya">Lainnya</option>
+                      </select>
+                    </div>
+                    <div class="mb-2">
+                      <label for="rwy-nomor-sk" class="form-label small fw-semibold mb-1">Nomor SK</label>
+                      <input type="text" id="rwy-nomor-sk" class="form-control form-control-sm" placeholder="Contoh: 823/12/BKPSDM/2026">
+                    </div>
+                    <div class="row g-2 mb-2">
+                      <div class="col-6">
+                        <label for="rwy-tgl-sk" class="form-label small fw-semibold mb-1">Tanggal SK</label>
+                        <input type="date" id="rwy-tgl-sk" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-6">
+                        <label for="rwy-tmt" class="form-label small fw-semibold mb-1">TMT Berlaku</label>
+                        <input type="date" id="rwy-tmt" class="form-control form-control-sm">
+                      </div>
+                    </div>
+                    <div class="mb-3">
+                      <label for="rwy-uraian" class="form-label small fw-semibold mb-1">Uraian / Keterangan <span class="text-danger">*</span></label>
+                      <textarea id="rwy-uraian" class="form-control form-control-sm" rows="3" required placeholder="Contoh: Naik pangkat ke Penata Tk. I (III/d) pada Dinas Kesehatan"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold" id="btn-save-riwayat">
+                      <i class="bi bi-check2-circle me-1"></i> Simpan Catatan Riwayat
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL PEMETAAN OPERATOR OPD (KHUSUS ADMIN BKPSDM) -->
+  <div class="modal fade" id="modalOpdMapping" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white">
+          <h2 class="modal-title h6 fw-bold mb-0">
+            <i class="bi bi-diagram-3-fill text-warning me-2" aria-hidden="true"></i>Pemetaan Cakupan Operator per OPD
+          </h2>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-3 p-md-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Filter status pemetaan OPD">
+              <button type="button" class="btn btn-primary btn-opd-map-filter active" data-filter="all">Semua OPD</button>
+              <button type="button" class="btn btn-outline-success btn-opd-map-filter" data-filter="covered">Sudah Ada Operator</button>
+              <button type="button" class="btn btn-outline-danger btn-opd-map-filter" data-filter="uncovered">Belum Ada Operator</button>
+            </div>
+            <div style="min-width: 240px;">
+              <input type="text" id="opd-map-search" class="form-control form-control-sm" placeholder="Cari nama OPD atau operator...">
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-sm align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th width="5%">No</th>
+                  <th width="42%">Unit Kerja (OPD)</th>
+                  <th width="13%" class="text-center">Jumlah ASN</th>
+                  <th width="26%">Operator Pengelola Aktif</th>
+                  <th width="14%" class="text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-opd-mapping"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <small class="text-muted me-auto">Aturan aktif: 1 OPD dikelola secara eksklusif oleh maksimal 1 akun Operator OPD aktif.</small>
+          <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+    <!-- Library JS Eksternal (dengan Subresource Integrity / SRI) -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"
+    integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"
+    integrity="sha384-Udt767MMeKelGRBxaCfxX88YDLbViYdQ7T/gkRoB197Jf+OviZ+lsaRAOpS/MIjf"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"
+    integrity="sha384-PgPBH0hy6DTJwu7pTf6bkRqPlf/+pjUBExpr/eIfzszlGYFlF9Wi9VTAJODPhgCO"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.26.25"
+    integrity="sha384-nLoOnA/BDh8A/jxqtckg4DumuCGOBYUnNJLZdQz/zfYNp3wcjGSoWTAzgko06G/2"
+    crossorigin="anonymous"></script>
+  <!-- Library Ekspor & Impor Excel (.xlsx) serta PDF (Lanskap) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"
+    integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"
+    integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"
+    integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"
+    integrity="sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz"
+    crossorigin="anonymous"></script>
+
+  <!-- Modul JavaScript Frontend (dimuat berurutan sesuai dependensi) -->
+  <script src="js/config.js"></script>
+  <script src="js/api-bridge.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/dashboard-charts.js"></script>
+  <script src="js/asn-export-import.js"></script>
+  <script src="js/features-init.js"></script>
+</body>
+
+</html>
