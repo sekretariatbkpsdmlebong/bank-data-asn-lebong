@@ -256,21 +256,57 @@ function openDashboardAsnProfileModal(item) {
   }
   $('#dash-modal-ttl').text(ttlStr);
 
-  // MKG & Proyeksi
-  $('#dash-modal-mkg').text(mkg.text || '-');
+  // MKG, KP, Pensiun & 9-Box pada Modal Profil Cepat
+  const estBadge = mkg.isEstimated ? ' <span class="badge bg-secondary" style="font-size:0.65rem;">Estimasi</span>' : '';
+  $('#dash-modal-mkg').html(esc(mkg.text || '-') + estBadge);
   $('#dash-modal-lbl-sk-awal').text(isPppk ? 'TMT Pengangkatan PPPK' : 'Tanggal SK CPNS');
   $('#dash-modal-tmt-awal').text(item.tgl_sk_cpns || (anatomy.pengangkatan || '-'));
-  $('#dash-modal-proyeksi-kgb').text(mkg.nextKgbDate || (mkg.nextKgbYear ? 'Tahun ' + mkg.nextKgbYear : '-'));
+
+  let kgbModalInfo = mkg.nextKgbDate || '-';
+  if (!mkg.isMaxMkg && mkg.spkgbDeadlineText && mkg.spkgbDeadlineText !== '-') {
+    kgbModalInfo += ' (SPKGB maks. ' + mkg.spkgbDeadlineText + ')';
+  }
+  $('#dash-modal-proyeksi-kgb').text(kgbModalInfo);
+
+  if ($('#dash-modal-proyeksi-kp').length) {
+    let kpModalInfo = mkg.nextKpDate || '-';
+    if (mkg.siasnWindow && mkg.siasnWindow.windowText && !mkg.isPeakRank) {
+      kpModalInfo += ' (Usul SIASN: ' + mkg.siasnWindow.windowText + ')';
+    }
+    $('#dash-modal-proyeksi-kp').text(kpModalInfo);
+  }
+
+  if (typeof BknRulesEngine !== 'undefined') {
+    const cf = item.custom_fields || {};
+    const pen = BknRulesEngine.calculatePensiunProjection(item);
+    if ($('#dash-modal-proyeksi-pensiun').length) {
+      if (pen.applicable) {
+        let pStr = pen.tmtPensiunText + ' (BUP ' + pen.bupAge + ' Thn | Hak ' + pen.pensionBenefit.percentage + '%';
+        if (pen.pensionBenefit.amount && typeof formatRupiahCompact === 'function') {
+          pStr += ' ~ ' + formatRupiahCompact(pen.pensionBenefit.amount);
+        }
+        pStr += pen.kpPengabdianEligible ? ' | Layak KP Pengabdian)' : ')';
+        $('#dash-modal-proyeksi-pensiun').text(pStr);
+      } else {
+        $('#dash-modal-proyeksi-pensiun').text(pen.isPppk ? 'Mengikuti Masa Perjanjian Kerja PPPK' : '-');
+      }
+    }
+
+    const nb = BknRulesEngine.evaluateNineBox(cf.predikat_kinerja, cf.tingkat_potensial, item.tipe_box);
+    if (nb.valid && $('#dash-modal-rekomendasi-box').length) {
+      $('#dash-modal-rekomendasi-box').text(nb.successionStatus + ': ' + nb.recommendations.join(' '));
+    }
+  }
 
   // Alert kelayakan jika ada
   const alertBox = $('#dash-modal-alert-box');
   const alertText = $('#dash-modal-alert-text');
-  if (mkg.isKgbEligibleThisYear) {
-    alertBox.removeClass('d-none alert-info').addClass('alert-warning');
-    alertText.html('<b>Perhatian:</b> Pegawai ini diproyeksikan <b>Jatuh Tempo Kenaikan Gaji Berkala (KGB)</b> pada tahun ini (' + new Date().getFullYear() + ').');
-  } else if (mkg.isKpEligibleThisYear) {
-    alertBox.removeClass('d-none alert-info').addClass('alert-success');
-    alertText.html('<b>Informasi:</b> Pegawai PNS ini telah memenuhi syarat masa kerja 4 tahun untuk usulan <b>Kenaikan Pangkat (KP)</b> reguler.');
+  if (mkg.isKgbDue || mkg.isKgbEligibleThisYear) {
+    alertBox.removeClass('d-none alert-info alert-success').addClass('alert-warning');
+    alertText.html('<b>Penjagaan KGB:</b> Proyeksi TMT KGB berikutnya pada <b>' + esc(mkg.nextKgbDate) + '</b> (batas penerbitan SPKGB/SK H-2 bulan: ' + esc(mkg.spkgbDeadlineText || '-') + ').');
+  } else if (mkg.isKpDue || mkg.isKpEligibleThisYear) {
+    alertBox.removeClass('d-none alert-info alert-warning').addClass('alert-success');
+    alertText.html('<b>Proyeksi Kenaikan Pangkat (PerBKN 4/2025):</b> Memenuhi jadwal periode <b>' + esc(mkg.nextKpDate) + '</b>' + (mkg.siasnWindow ? (' (Jendela SIASN: ' + esc(mkg.siasnWindow.windowText) + ')') : '') + '.');
   } else {
     alertBox.addClass('d-none');
   }
@@ -350,35 +386,27 @@ function renderDashboard() {
       strukturalCount++;
     }
 
-    // Estimasi Menjelang Pensiun berdasarkan BUP per jabatan (PP 11/2017)
-    const nip = String(item.nip || '').trim();
-    if (/^\d{18}$/.test(nip)) {
-      const birthYear = parseInt(nip.substring(0, 4), 10);
-      const birthMonth = parseInt(nip.substring(4, 6), 10) || 1;
-      const birthDay = parseInt(nip.substring(6, 8), 10) || 1;
-      if (birthYear >= 1940 && birthYear <= currentYear) {
-        const age = currentYear - birthYear - (currentMonth < birthMonth ? 1 : 0);
-        const bupAge = getBupAge(item.eselon, item.jabatan);
-        // Tampilkan jika usia >= (BUP - 2) tahun (mendekati pensiun)
-        const threshold = bupAge - 2;
-        if (age >= threshold) {
-          pensiunCount++;
-          const bupYear = birthYear + bupAge;
-          const bupMonth = birthMonth;
-          pensiunList.push({
-            nip: nip,
-            nama: item.nama || '-',
-            jabatan: item.jabatan || '-',
-            eselon: item.eselon || '-',
-            opd: item.opd || '-',
-            pangkat_golongan: item.pangkat_golongan || '-',
-            age: age,
-            bupAge: bupAge,
-            birthDate: nip.substring(6, 8) + '-' + nip.substring(4, 6) + '-' + nip.substring(0, 4),
-            bupText: (bupMonth < 10 ? '0' + bupMonth : bupMonth) + '/' + bupYear,
-            sisaBulan: (bupYear - currentYear) * 12 + (bupMonth - currentMonth)
-          });
-        }
+    // Estimasi Menjelang Pensiun khusus PNS berdasarkan BUP per jabatan (PP 11/2017 & UU 14/2005)
+    if (typeof BknRulesEngine !== 'undefined') {
+      const pen = BknRulesEngine.calculatePensiunProjection(item);
+      if (pen.applicable && pen.isApproaching24M) {
+        pensiunCount++;
+        pensiunList.push({
+          nip: String(item.nip || '').trim(),
+          nama: item.nama || '-',
+          jabatan: item.jabatan || '-',
+          eselon: item.eselon || '-',
+          opd: item.opd || '-',
+          pangkat_golongan: item.pangkat_golongan || '-',
+          age: pen.age,
+          bupAge: pen.bupAge,
+          tmtText: pen.tmtPensiunText,
+          bupText: pen.bupMonthYearText,
+          sisaBulan: pen.sisaBulan,
+          sopStage: pen.sopStage,
+          kpPengabdian: pen.kpPengabdianEligible,
+          benefitPct: pen.pensionBenefit.percentage
+        });
       }
     }
   });
@@ -393,9 +421,9 @@ function renderDashboard() {
   if (typeof renderAdminOpdCoverageKpi === 'function') renderAdminOpdCoverageKpi();
   if (typeof renderOperatorDashboard === 'function') renderOperatorDashboard(list, selectedOpd);
 
-  // Populate Tabel Daftar ASN Mendekati Pensiun
-  pensiunList.sort(function(a, b) { return a.sisaBulan - b.sisaBulan; }); // paling dekat dulu
-  $('#badge-pensiun-count').text(pensiunList.length + ' pegawai');
+  // Populate Tabel Daftar PNS Mendekati Pensiun (TMT Tanggal 1 Bulan Berikutnya)
+  pensiunList.sort(function(a, b) { return a.sisaBulan - b.sisaBulan; });
+  $('#badge-pensiun-count').text(pensiunList.length + ' PNS');
   if (pensiunList.length === 0) {
     $('#panel-pensiun-empty').removeClass('d-none');
     $('#panel-pensiun-table').addClass('d-none');
@@ -405,22 +433,24 @@ function renderDashboard() {
     $('#panel-pensiun-table').removeClass('d-none');
     var pensiunHtml = '';
     pensiunList.forEach(function(p, idx) {
-      var urgencyClass = p.sisaBulan <= 0 ? 'table-danger' : (p.sisaBulan <= 12 ? 'table-danger' : (p.sisaBulan <= 24 ? 'table-warning' : ''));
+      var urgencyClass = p.sisaBulan <= 0 ? 'table-danger' : (p.sisaBulan <= 6 ? 'table-danger' : (p.sisaBulan <= 15 ? 'table-warning' : ''));
       var sisaText = p.sisaBulan <= 0 ? '<span class="badge bg-danger">Sudah BUP</span>'
         : p.sisaBulan <= 12 ? '<span class="badge bg-danger bg-opacity-75">' + p.sisaBulan + ' bln</span>'
-        : p.sisaBulan <= 24 ? '<span class="badge bg-warning text-dark">' + Math.floor(p.sisaBulan / 12) + ' thn ' + (p.sisaBulan % 12) + ' bln</span>'
-        : '<span class="badge bg-secondary bg-opacity-50">' + Math.floor(p.sisaBulan / 12) + ' thn</span>';
+        : '<span class="badge bg-warning text-dark">' + Math.floor(p.sisaBulan / 12) + ' thn ' + (p.sisaBulan % 12) + ' bln</span>';
+      var abdiBadge = p.kpPengabdian
+        ? ' <span class="badge bg-success-subtle text-success border border-success-subtle" style="font-size:0.65rem;" title="Memenuhi syarat masa kerja & kinerja KP Pengabdian">KP Pengabdian</span>'
+        : '';
       pensiunHtml += '<tr class="' + urgencyClass + '">'
         + '<td class="text-center text-muted">' + (idx + 1) + '</td>'
         + '<td class="font-monospace small">' + esc(p.nip) + '</td>'
-        + '<td class="fw-semibold">' + esc(p.nama) + '</td>'
+        + '<td class="fw-semibold">' + esc(p.nama) + abdiBadge + '</td>'
         + '<td class="small">' + esc(p.jabatan) + '</td>'
         + '<td class="small">' + esc(p.eselon) + '</td>'
         + '<td class="small">' + esc(p.opd) + '</td>'
         + '<td class="small">' + esc(p.pangkat_golongan) + '</td>'
         + '<td class="text-center"><span class="fw-bold">' + p.age + '</span></td>'
         + '<td class="text-center"><span class="badge bg-dark bg-opacity-75">' + p.bupAge + ' thn</span></td>'
-        + '<td class="text-center text-nowrap">' + sisaText + ' <div class="text-muted" style="font-size:0.68rem">' + p.bupText + '</div></td>'
+        + '<td class="text-center text-nowrap">' + sisaText + '<div class="text-muted" style="font-size:0.68rem">TMT ' + esc(p.tmtText) + '</div><div class="text-muted" style="font-size:0.66rem">' + esc(p.sopStage) + '</div></td>'
         + '</tr>';
     });
     $('#tbody-pensiun').html(pensiunHtml);
@@ -1119,7 +1149,10 @@ function renderSvgTalentHeatmap(containerId, opts) {
   let unmappedCount = 0;
 
   Object.entries(boxCounts).forEach(([rawLabel, cnt]) => {
-    const match = String(rawLabel || '').match(/Box\s*([1-9])\b/i);
+    const normalizedLabel = (typeof BknRulesEngine !== 'undefined' && BknRulesEngine.migrateLegacyTipeBoxLabel)
+      ? BknRulesEngine.migrateLegacyTipeBoxLabel(rawLabel)
+      : String(rawLabel || '');
+    const match = String(normalizedLabel || '').match(/Box\s*([1-9])\b/i);
     if (match) {
       mappedCounts[Number(match[1])] += Number(cnt) || 0;
     } else {
@@ -1127,79 +1160,55 @@ function renderSvgTalentHeatmap(containerId, opts) {
     }
   });
 
-  // Struktur resmi PermenPANRB Nomor 3 Tahun 2020:
-  // Sumbu Y (Vertikal) = Potensial (Tinggi -> Menengah -> Rendah)
-  // Sumbu X (Horizontal) = Kinerja (Di Bawah -> Sesuai -> Di Atas Ekspektasi)
+  // Struktur resmi Lampiran PermenPANRB Nomor 3 Tahun 2020 jo. PermenPANRB Nomor 20 Tahun 2025:
+  // Sumbu Y (Vertikal) = Kinerja (Di Atas Ekspektasi -> Sesuai Ekspektasi -> Di Bawah Ekspektasi)
+  // Sumbu X (Horizontal) = Potensial (Rendah -> Menengah -> Tinggi)
+  const nbRules = (typeof BknRulesEngine !== 'undefined' && BknRulesEngine.RULES && BknRulesEngine.RULES.nineBox)
+    ? BknRulesEngine.RULES.nineBox.boxes
+    : null;
+  const buildBoxCell = (row, col, boxNum, zoneKey, isFocal, fallbackShort) => {
+    const bInfo = nbRules && nbRules[String(boxNum)];
+    const shortName = bInfo ? bInfo.shortName : fallbackShort;
+    const tooltip = bInfo
+      ? ('Kotak ' + boxNum + ' (' + bInfo.kinerja + ' & Potensial ' + bInfo.potensial + ') | ' + bInfo.successionStatus + ': ' + bInfo.recommendations.join(' '))
+      : ('Kotak ' + boxNum + ' - ' + fallbackShort);
+    return { row, col, box: boxNum, zone: zoneKey, focal: isFocal, shortName, tooltip };
+  };
+
   const matrixDefs = [
-    // Row 0: Potensial Tinggi
-    {
-      row: 0, col: 0, box: 4, zone: 'penopang', focal: false,
-      shortName: 'Perlu Peninjauan',
-      tooltip: 'Box 4 (Potensial Tinggi, Kinerja Di Bawah Ekspektasi) | Talenta Penopang: Konseling kinerja, peninjauan kecocokan jabatan (re-assignment/rotasi), dan target perbaikan jangka pendek.'
-    },
-    {
-      row: 0, col: 1, box: 7, zone: 'utama', focal: false,
-      shortName: 'Kandidat Suksesor',
-      tooltip: 'Box 7 (Potensial Tinggi, Kinerja Sesuai Ekspektasi) | Talent Pool / Suksesor: Identifikasi hambatan kinerja, coaching & mentoring intensif, dan rotasi ke posisi lebih menantang.'
-    },
-    {
-      row: 0, col: 2, box: 9, zone: 'utama', focal: true,
-      shortName: 'Talent Pool Utama',
-      tooltip: 'Box 9 (Potensial Tinggi, Kinerja Di Atas Ekspektasi) | Star Performer / Suksesor: Masuk Succession Plan, prioritas promosi JPT/jabatan target, penugasan strategis, dan retensi talenta.'
-    },
-    // Row 1: Potensial Menengah
-    {
-      row: 1, col: 0, box: 2, zone: 'pembinaan', focal: false,
-      shortName: 'Pembinaan (PIP)',
-      tooltip: 'Box 2 (Potensial Menengah, Kinerja Di Bawah Ekspektasi) | Perlu Pembinaan Khusus: Pembinaan disiplin & kinerja melalui PIP, pendampingan atasan langsung, dan pelatihan teknis.'
-    },
-    {
-      row: 1, col: 1, box: 5, zone: 'penopang', focal: false,
-      shortName: 'Core / Backbone',
-      tooltip: 'Box 5 (Potensial Menengah, Kinerja Sesuai Ekspektasi) | Talenta Penopang: Pengembangan kompetensi berkelanjutan, rotasi horizontal untuk pengayaan pengalaman, dan pemantauan berkala.'
-    },
-    {
-      row: 1, col: 2, box: 8, zone: 'utama', focal: false,
-      shortName: 'Pengembangan Kapasitas',
-      tooltip: 'Box 8 (Potensial Menengah, Kinerja Di Atas Ekspektasi) | Talent Pool / Suksesor: Coaching, mentoring, pelatihan kepemimpinan/teknis, dan job enlargement menuju talent pool.'
-    },
-    // Row 2: Potensial Rendah
-    {
-      row: 2, col: 0, box: 1, zone: 'pembinaan', focal: false,
-      shortName: 'Pembinaan Intensif',
-      tooltip: 'Box 1 (Potensial Rendah, Kinerja Di Bawah Ekspektasi) | Perlu Pembinaan Khusus: Pembinaan intensif & peringatan kinerja, evaluasi penempatan (mutasi/demosi), atau proses disiplin ASN.'
-    },
-    {
-      row: 2, col: 1, box: 3, zone: 'pembinaan', focal: false,
-      shortName: 'Tugas Terstruktur',
-      tooltip: 'Box 3 (Potensial Rendah, Kinerja Sesuai Ekspektasi) | Perlu Pembinaan Khusus: Penempatan tugas operasional terstruktur, pelatihan keterampilan teknis dasar, dan pengawasan rutin.'
-    },
-    {
-      row: 2, col: 2, box: 6, zone: 'penopang', focal: false,
-      shortName: 'Spesialis (SME)',
-      tooltip: 'Box 6 (Potensial Rendah, Kinerja Di Atas Ekspektasi) | Talenta Penopang: Dipertahankan sebagai spesialis / subject matter expert, penghargaan berbasis kinerja, dan mentor teknis.'
-    }
+    // Baris 0: Kinerja Di Atas Ekspektasi (Kotak 4, Kotak 7, Kotak 9)
+    buildBoxCell(0, 0, 4, 'penopang', false, 'Spesialis / Kontributor'),
+    buildBoxCell(0, 1, 7, 'utama', false, 'Suksesi Instansi'),
+    buildBoxCell(0, 2, 9, 'utama', true, 'Suksesi Instansi & Nasional'),
+    // Baris 1: Kinerja Sesuai Ekspektasi (Kotak 2, Kotak 5, Kotak 8)
+    buildBoxCell(1, 0, 2, 'pembinaan', false, 'Peningkatan Kompetensi'),
+    buildBoxCell(1, 1, 5, 'penopang', false, 'Tulang Punggung'),
+    buildBoxCell(1, 2, 8, 'utama', false, 'Suksesi Instansi'),
+    // Baris 2: Kinerja Di Bawah Ekspektasi (Kotak 1, Kotak 3, Kotak 6)
+    buildBoxCell(2, 0, 1, 'pembinaan', false, 'Evaluasi / Disiplin'),
+    buildBoxCell(2, 1, 3, 'pembinaan', false, 'Perbaikan Kinerja'),
+    buildBoxCell(2, 2, 6, 'penopang', false, 'Prioritas Pembinaan')
   ];
 
   const maxCellVal = Math.max(1, ...Object.values(mappedCounts));
-  const width = 560;
-  const height = 326;
-  const gridX = 92;
+  const width = 580;
+  const height = 330;
+  const gridX = 112;
   const gridY = 14;
-  const cellW = 148;
+  const cellW = 145;
   const cellH = 68;
   const gap = 6;
   const gridW = 3 * cellW + 2 * gap;
   const gridH = 3 * cellH + 2 * gap;
 
-  const rowLabels = ['Tinggi', 'Menengah', 'Rendah'];
-  const colLabels = ['Di Bawah Ekspektasi', 'Sesuai Ekspektasi', 'Di Atas Ekspektasi'];
+  const rowLabels = ['Di Atas Ekspektasi', 'Sesuai Ekspektasi', 'Di Bawah Ekspektasi'];
+  const colLabels = ['Rendah', 'Menengah', 'Tinggi'];
 
   const yAxisCenter = gridY + Math.round(gridH / 2);
-  let axisHtml = `<text x="16" y="${yAxisCenter}" transform="rotate(-90 16 ${yAxisCenter})" text-anchor="middle" fill="var(--muted-foreground)" font-size="10.5" font-weight="700" letter-spacing="0.06em">POTENSIAL</text>`;
+  let axisHtml = `<text x="14" y="${yAxisCenter}" transform="rotate(-90 14 ${yAxisCenter})" text-anchor="middle" fill="var(--muted-foreground)" font-size="10.5" font-weight="700" letter-spacing="0.06em">KINERJA (SKP)</text>`;
   rowLabels.forEach((lbl, rIdx) => {
-    const ly = gridY + rIdx * (cellH + gap) + cellH / 2 + 4;
-    axisHtml += `<text x="${gridX - 10}" y="${ly}" text-anchor="end" fill="var(--muted-foreground)" font-size="11" font-weight="600">${lbl}</text>`;
+    const ly = gridY + rIdx * (cellH + gap) + cellH / 2 + 3;
+    axisHtml += `<text x="${gridX - 8}" y="${ly}" text-anchor="end" fill="var(--muted-foreground)" font-size="9.5" font-weight="600">${lbl}</text>`;
   });
 
   const colLabelY = gridY + gridH + 18;
@@ -1207,7 +1216,7 @@ function renderSvgTalentHeatmap(containerId, opts) {
     const lx = gridX + cIdx * (cellW + gap) + cellW / 2;
     axisHtml += `<text x="${lx}" y="${colLabelY}" text-anchor="middle" fill="var(--muted-foreground)" font-size="10.5" font-weight="600">${lbl}</text>`;
   });
-  axisHtml += `<text x="${gridX + Math.round(gridW / 2)}" y="${colLabelY + 18}" text-anchor="middle" fill="var(--muted-foreground)" font-size="10.5" font-weight="700" letter-spacing="0.06em">KINERJA</text>`;
+  axisHtml += `<text x="${gridX + Math.round(gridW / 2)}" y="${colLabelY + 18}" text-anchor="middle" fill="var(--muted-foreground)" font-size="10.5" font-weight="700" letter-spacing="0.06em">POTENSIAL</text>`;
 
   let cellsHtml = '';
   matrixDefs.forEach(def => {
@@ -1249,38 +1258,38 @@ function renderSvgTalentHeatmap(containerId, opts) {
     `;
   });
 
-  const utamaCount = mappedCounts[9] + mappedCounts[8] + mappedCounts[7];
-  const penopangCount = mappedCounts[6] + mappedCounts[5] + mappedCounts[4];
-  const pembinaanCount = mappedCounts[3] + mappedCounts[2] + mappedCounts[1];
+  const suksesiNasional = mappedCounts[9];
+  const suksesiInstansi = mappedCounts[9] + mappedCounts[8] + mappedCounts[7];
+  const nonSuksesiCount = mappedCounts[6] + mappedCounts[5] + mappedCounts[4] + mappedCounts[3] + mappedCounts[2] + mappedCounts[1];
 
   const legendY = colLabelY + 40;
   const legendHtml = `
     <g>
-      <rect x="${gridX}" y="${legendY - 9}" width="10" height="10" rx="2" fill="var(--primary)" fill-opacity="0.22" stroke="var(--primary)" stroke-width="1" />
-      <text x="${gridX + 15}" y="${legendY}" fill="var(--foreground)" font-size="10.5" font-weight="600">Talent Pool (7-9): ${utamaCount}</text>
+      <rect x="${gridX}" y="${legendY - 9}" width="10" height="10" rx="2" fill="var(--primary)" fill-opacity="0.24" stroke="var(--primary)" stroke-width="1.5" />
+      <text x="${gridX + 14}" y="${legendY}" fill="var(--foreground)" font-size="10" font-weight="600">Suksesi Nasional (9): ${suksesiNasional}</text>
 
-      <rect x="${gridX + 154}" y="${legendY - 9}" width="10" height="10" rx="2" fill="var(--foreground)" fill-opacity="0.12" stroke="var(--border)" stroke-width="1" />
-      <text x="${gridX + 169}" y="${legendY}" fill="var(--foreground)" font-size="10.5" font-weight="600">Penopang (4-6): ${penopangCount}</text>
+      <rect x="${gridX + 146}" y="${legendY - 9}" width="10" height="10" rx="2" fill="var(--primary)" fill-opacity="0.12" stroke="var(--primary)" stroke-width="1" />
+      <text x="${gridX + 160}" y="${legendY}" fill="var(--foreground)" font-size="10" font-weight="600">Suksesi Instansi (7-9): ${suksesiInstansi}</text>
 
-      <rect x="${gridX + 302}" y="${legendY - 9}" width="10" height="10" rx="2" fill="var(--accent-gold)" fill-opacity="0.20" stroke="var(--accent-gold)" stroke-width="1" />
-      <text x="${gridX + 317}" y="${legendY}" fill="var(--foreground)" font-size="10.5" font-weight="600">Pembinaan (1-3): ${pembinaanCount}</text>
+      <rect x="${gridX + 306}" y="${legendY - 9}" width="10" height="10" rx="2" fill="var(--accent-gold)" fill-opacity="0.20" stroke="var(--accent-gold)" stroke-width="1" />
+      <text x="${gridX + 320}" y="${legendY}" fill="var(--foreground)" font-size="10" font-weight="600">Non-Suksesi (1-6): ${nonSuksesiCount}</text>
     </g>
   `;
 
   const footnoteText = unmappedCount > 0
-    ? `Catatan: ${unmappedCount} ASN belum memiliki kategori Box 1-9 yang terpetakan.`
-    : `Semua ${totalAsn} ASN terpetakan ke matriks 9-Box (PermenPANRB No. 3/2020).`;
+    ? `Catatan: ${unmappedCount} ASN belum memiliki kategori Kotak 1-9 yang terpetakan.`
+    : `Semua ${totalAsn} ASN terpetakan sesuai PermenPANRB No. 3/2020 jo. No. 20/2025.`;
 
   const titleId = containerId + '-title';
   const descId = containerId + '-desc';
   el.innerHTML = `
     <svg viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="${titleId} ${descId}" xmlns="http://www.w3.org/2000/svg">
-      <title id="${titleId}">Matriks Pemetaan Box Talenta (9-Box) ASN</title>
-      <desc id="${descId}">Heatmap 3x3 sesuai PermenPANRB Nomor 3 Tahun 2020 dengan sumbu vertikal Potensial dan sumbu horizontal Kinerja untuk Box 1 sampai Box 9.</desc>
+      <title id="${titleId}">Matriks Pemetaan Kotak Manajemen Talenta (9-Box) ASN</title>
+      <desc id="${descId}">Heatmap 3x3 sesuai PermenPANRB Nomor 3 Tahun 2020 jo. Nomor 20 Tahun 2025 dengan sumbu vertikal Kinerja dan sumbu horizontal Potensial untuk Kotak 1 sampai Kotak 9.</desc>
       ${axisHtml}
       ${cellsHtml}
       ${legendHtml}
-      <text x="${gridX}" y="${height - 8}" fill="var(--muted-foreground)" font-size="10">${esc(footnoteText)}</text>
+      <text x="${gridX}" y="${height - 8}" fill="var(--muted-foreground)" font-size="9.5">${esc(footnoteText)}</text>
     </svg>
   `;
 }
@@ -1435,13 +1444,15 @@ function renderOperatorDashboard(list, selectedOpd) {
   let kgbCount = 0;
   let kpCount = 0;
   let bupCount = 0;
+  let kontrakCount = 0;
 
   const incRows = [];
   const dueRows = [];
 
   rows.forEach(function (item) {
     const st = String(item.status_pegawai || '').toUpperCase();
-    if (st.includes('PPPK')) pppkCount++;
+    const isPppk = st.includes('PPPK');
+    if (isPppk) pppkCount++;
     else pnsCount++;
 
     const cleanNip = String(item.nip || '').replace(/\D/g, '');
@@ -1454,7 +1465,23 @@ function renderOperatorDashboard(list, selectedOpd) {
       incRows.push({ item: item, comp: comp });
     }
 
-    // Evaluasi jatuh tempo KGB, KP, dan Pensiun (BUP <= 2 tahun)
+    // Evaluasi jatuh tempo Kontrak PPPK, KGB, KP (12 Periode), dan Pensiun BUP PNS (<= 24 bulan)
+    if (isPppk && item.tgl_sk_pns) {
+      const tglEnd = parseDateSmart(item.tgl_sk_pns);
+      if (tglEnd) {
+        const diffDays = Math.ceil((tglEnd.getTime() - Date.now()) / 86400000);
+        if (diffDays <= 90) {
+          kontrakCount++;
+          dueRows.push({
+            item: item,
+            type: 'kontrak',
+            badge: '<span class="badge bg-warning text-dark">Kontrak PPPK</span>',
+            detail: diffDays < 0 ? ('Lewat ' + Math.abs(diffDays) + ' hari (' + esc(item.tgl_sk_pns) + ')') : ('Sisa ' + diffDays + ' hari (' + esc(item.tgl_sk_pns) + ')')
+          });
+        }
+      }
+    }
+
     const mkg = typeof calculateMasaKerja === 'function' ? calculateMasaKerja(item) : null;
     if (mkg) {
       if (mkg.isKgbDue) {
@@ -1463,37 +1490,33 @@ function renderOperatorDashboard(list, selectedOpd) {
           item: item,
           type: 'kgb',
           badge: '<span class="badge bg-info text-dark">KGB</span>',
-          detail: 'Proyeksi KGB: ' + esc(mkg.nextKgbDate || 'Segera')
+          detail: 'TMT: ' + esc(mkg.nextKgbDate || '-') + ' (SPKGB maks. ' + esc(mkg.spkgbDeadlineText || '-') + ')'
         });
       }
-      if (mkg.isKpDue) {
+      if (!isPppk && mkg.isKpDue) {
         kpCount++;
         dueRows.push({
           item: item,
           type: 'kp',
           badge: '<span class="badge bg-primary">Kenaikan Pangkat</span>',
-          detail: 'Proyeksi KP: ' + esc(mkg.nextKpDate || 'Segera')
+          detail: 'TMT: ' + esc(mkg.nextKpDate || '-') + (mkg.siasnWindow ? (' (SIASN: ' + esc(mkg.siasnWindow.windowText) + ')') : '')
         });
       }
     }
 
-    if (cleanNip.length === 18) {
-      const thnLahir = parseInt(cleanNip.substring(0, 4), 10);
-      const blnLahir = parseInt(cleanNip.substring(4, 6), 10);
-      if (thnLahir >= 1940 && thnLahir <= 2010 && blnLahir >= 1 && blnLahir <= 12) {
-        const bupAge = typeof getBupAge === 'function' ? getBupAge(item.jabatan, item.eselon) : 58;
-        const bupDate = new Date(thnLahir + bupAge, blnLahir, 1);
-        const diffYears = (bupDate.getTime() - Date.now()) / (365.25 * 24 * 60 * 60 * 1000);
-        if (diffYears <= 2) {
-          bupCount++;
-          const labelSisa = diffYears <= 0 ? 'Sudah mencapai BUP' : ('Sisa ' + diffYears.toFixed(1) + ' tahun');
-          dueRows.push({
-            item: item,
-            type: 'bup',
-            badge: '<span class="badge bg-danger">Pensiun (BUP ' + bupAge + ')</span>',
-            detail: labelSisa
-          });
-        }
+    if (!isPppk && typeof BknRulesEngine !== 'undefined') {
+      const pen = BknRulesEngine.calculatePensiunProjection(item);
+      if (pen.applicable && pen.isApproaching24M) {
+        bupCount++;
+        const labelSisa = pen.sisaBulan <= 0
+          ? 'Sudah mencapai BUP'
+          : ('TMT ' + esc(pen.tmtPensiunText) + ' (' + esc(pen.sopStage) + ')');
+        dueRows.push({
+          item: item,
+          type: 'bup',
+          badge: '<span class="badge bg-danger">Pensiun (BUP ' + pen.bupAge + ')</span>',
+          detail: labelSisa
+        });
       }
     }
   });
@@ -1503,7 +1526,9 @@ function renderOperatorDashboard(list, selectedOpd) {
   $('#op-kpi-sub').text('PNS: ' + pnsCount + ' \u2022 PPPK: ' + pppkCount);
   $('#op-kpi-incomplete').text(incRows.length);
   $('#op-kpi-due').text(dueRows.length);
-  $('#op-kpi-due-sub').text('KGB: ' + kgbCount + ' \u2022 KP: ' + kpCount + ' \u2022 BUP: ' + bupCount);
+  $('#op-kpi-due-sub').text(
+    'KGB: ' + kgbCount + ' \u2022 KP: ' + kpCount + ' \u2022 BUP: ' + bupCount + (kontrakCount > 0 ? (' \u2022 Kontrak: ' + kontrakCount) : '')
+  );
   $('#op-kpi-score').text(avgScore + '%');
   $('#op-kpi-earsip-sub').text(withEArsipCount + ' dari ' + rows.length + ' pegawai punya E-Arsip');
 

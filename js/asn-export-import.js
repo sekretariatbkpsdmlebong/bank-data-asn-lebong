@@ -167,18 +167,43 @@ function populateFormDropdowns(existingItem = null) {
   const isSingleOpd = isOperatorOpd && opdScopeList.length === 1;
   const opdOptions = isOperatorOpd && opdScopeList.length > 0 ? opdScopeList : AppState.master.opd;
   const selectedOpdVal = isSingleOpd ? opdScopeList[0] : (existingItem ? existingItem.opd : null);
+  const canonicalBoxes = (typeof BknRulesEngine !== 'undefined' && BknRulesEngine.RULES && BknRulesEngine.RULES.nineBox)
+    ? [9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => BknRulesEngine.RULES.nineBox.boxes[String(n)].canonicalLabel)
+    : (AppState.master.tipe_box || []);
+  const selectedBoxVal = existingItem && existingItem.tipe_box
+    ? ((typeof BknRulesEngine !== 'undefined' && BknRulesEngine.migrateLegacyTipeBoxLabel)
+        ? BknRulesEngine.migrateLegacyTipeBoxLabel(existingItem.tipe_box)
+        : existingItem.tipe_box)
+    : null;
   setupField('#asn-opd', opdOptions, selectedOpdVal);
   $('#asn-opd').prop('disabled', isSingleOpd);
   setupField('#asn-golongan', AppState.master.pangkat_golongan, existingItem ? existingItem.pangkat_golongan : null);
   setupField('#asn-eselon', AppState.master.eselon, existingItem ? existingItem.eselon : null);
-  setupField('#asn-box', AppState.master.tipe_box, existingItem ? existingItem.tipe_box : null);
+  setupField('#asn-box', canonicalBoxes, selectedBoxVal);
   setupField('#asn-pendidikan', AppState.master.pendidikan, existingItem ? existingItem.pendidikan : null);
   setupField('#asn-status-pegawai', AppState.master.status_pegawai, existingItem ? existingItem.status_pegawai : null);
 
+  // Isi parameter teknis BKN & Penilaian 9-Box pada form modal ASN
+  const exCf = (existingItem && existingItem.custom_fields) || {};
+  $('#asn-tmt-pangkat').val(exCf.tmt_pangkat_terakhir || '');
+  $('#asn-tmt-jabatan').val(exCf.tmt_jabatan_terakhir || '');
+  $('#asn-tmt-kgb').val(exCf.tmt_kgb_terakhir || '');
+  $('#asn-mkg-tahun').val(exCf.mkg_tahun !== undefined ? exCf.mkg_tahun : '');
+  $('#asn-mkg-bulan').val(exCf.mkg_bulan !== undefined ? exCf.mkg_bulan : '');
+  $('#asn-tahun-tunda-kgb').val(exCf.tahun_tunda_kgb !== undefined ? exCf.tahun_tunda_kgb : '');
+  $('#asn-jenjang-jf').val(exCf.jenjang_jf || '');
+  $('#asn-ak-kumulatif').val(exCf.angka_kredit_kumulatif !== undefined ? exCf.angka_kredit_kumulatif : '');
+  $('#asn-predikat-kinerja').val(exCf.predikat_kinerja || '');
+  $('#asn-kinerja-2thn').val(exCf.kinerja_2thn_status || '');
+  $('#asn-tingkat-potensial').val(exCf.tingkat_potensial || '');
+  $('#asn-status-disiplin').val(exCf.status_disiplin || '');
+  $('#asn-gaji-pokok').val(exCf.gaji_pokok_terakhir || '');
+
   updateFormSkLabels(existingItem ? existingItem.status_pegawai : $('#asn-status-pegawai').val());
 
-  // Render atribut kustom dinamis di formulir
-  const customCats = (AppState.master._categories || []).filter(c => !c.isCore);
+  // Render atribut kustom dinamis di formulir (kecualikan kolom teknis BKN yang sudah memiliki panel khusus)
+  const techKeySet = (typeof SYSTEM_TECHNICAL_ASN_KEYS !== 'undefined' ? SYSTEM_TECHNICAL_ASN_KEYS : []);
+  const customCats = (AppState.master._categories || []).filter(c => !c.isCore && !techKeySet.includes(c.key));
   const customContainer = $('#asn-custom-fields-container');
   if (customCats.length === 0) {
     customContainer.html('');
@@ -232,6 +257,9 @@ function populateFormDropdowns(existingItem = null) {
     const isPppk = String(currentStatus || '').toUpperCase().includes('PPPK');
     applyPppkFieldVisibility(isPppk);
   }
+  if (typeof updateRealtimeMkgDisplay === 'function') {
+    updateRealtimeMkgDisplay();
+  }
 }
 
 function updateBulkDeleteState() {
@@ -252,8 +280,9 @@ function renderAsnTable() {
 
   if (AppState.dtInstance) AppState.dtInstance.destroy();
 
-  // Deteksi kategori kustom untuk dibuatkan kolom dinamis
-  const customCats = (AppState.master._categories || []).filter(c => !c.isCore);
+  // Deteksi kategori kustom untuk dibuatkan kolom dinamis (kecualikan kolom teknis internal BKN)
+  const techSetTbl = (typeof SYSTEM_TECHNICAL_ASN_KEYS !== 'undefined' ? SYSTEM_TECHNICAL_ASN_KEYS : []);
+  const customCats = (AppState.master._categories || []).filter(c => !c.isCore && !techSetTbl.includes(c.key));
 
   let theadHtml = `
     <tr>
@@ -1177,8 +1206,9 @@ function generateSiasnNominativeDataset(rows) {
     const jenisPeg = isPppk ? 'PPPK Daerah' : 'PNS Daerah';
 
     // TMT Golongan & Tempat Lahir
-    const tmtGol = item.tgl_sk_pns || item.tgl_sk_cpns || (anatomy.thnAngkat && anatomy.thnAngkat !== '-' ? anatomy.thnAngkat + '-03-01' : '-');
-    const tempatLahir = (item.custom_fields && (item.custom_fields['tempat_lahir'] || item.custom_fields['Tempat Lahir'])) || '-';
+    const cf = item.custom_fields || {};
+    const tmtGol = cf.tmt_pangkat_terakhir || item.tgl_sk_pns || item.tgl_sk_cpns || (anatomy.thnAngkat && anatomy.thnAngkat !== '-' ? anatomy.thnAngkat + '-03-01' : '-');
+    const tempatLahir = cf['tempat_lahir'] || cf['Tempat Lahir'] || '-';
 
     // Jenis Jabatan
     let jenisJabatan = 'Pelaksana';

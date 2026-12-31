@@ -203,6 +203,22 @@ function buildTimestampSlug() {
  * SINKRONISASI DATA & RENDER ANTARMUKA
  * ========================================================================
  */
+const SYSTEM_TECHNICAL_ASN_KEYS = [
+  'tmt_pangkat_terakhir',
+  'tmt_jabatan_terakhir',
+  'tmt_kgb_terakhir',
+  'mkg_tahun',
+  'mkg_bulan',
+  'tahun_tunda_kgb',
+  'jenjang_jf',
+  'angka_kredit_kumulatif',
+  'predikat_kinerja',
+  'kinerja_2thn_status',
+  'tingkat_potensial',
+  'status_disiplin',
+  'gaji_pokok_terakhir'
+];
+
 function unpackCompactAsnData(compact) {
   if (!compact || !Array.isArray(compact.rows)) return [];
   const baseKeys = compact.baseKeys || [];
@@ -211,6 +227,7 @@ function unpackCompactAsnData(compact) {
   const customLen = customKeys.length;
   const rows = compact.rows;
   const out = new Array(rows.length);
+  const canMigrateBox = typeof BknRulesEngine !== 'undefined' && typeof BknRulesEngine.migrateLegacyTipeBoxLabel === 'function';
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
@@ -220,6 +237,9 @@ function unpackCompactAsnData(compact) {
     }
     for (let c = 0; c < customLen; c++) {
       obj.custom_fields[customKeys[c]] = r[baseLen + c] !== undefined && r[baseLen + c] !== null ? r[baseLen + c] : '';
+    }
+    if (canMigrateBox && obj.tipe_box) {
+      obj.tipe_box = BknRulesEngine.migrateLegacyTipeBoxLabel(obj.tipe_box);
     }
     out[i] = obj;
   }
@@ -245,6 +265,22 @@ function loadAllApplicationData(isSilentRestore) {
       AppState.webAppUrl = res.webAppUrl || '';
       AppState.trashCount = Number(res.trashCount || 0);
       AppState.bknRules = res.bknRules || null;
+      if (
+        AppState.bknRules &&
+        AppState.bknRules.meta &&
+        typeof BknRulesEngine !== 'undefined' &&
+        BknRulesEngine.RULES &&
+        BknRulesEngine.RULES.meta &&
+        AppState.bknRules.meta.rulesHash !== BknRulesEngine.RULES.meta.rulesHash
+      ) {
+        console.warn(
+          '[BKN Rules Parity] Versi aturan backend GAS (' +
+            AppState.bknRules.meta.rulesHash.slice(0, 8) +
+            ') berbeda dengan frontend (' +
+            BknRulesEngine.RULES.meta.rulesHash.slice(0, 8) +
+            '). Perbarui deployment GAS agar sinkron.'
+        );
+      }
       AppState.eArsipCounts = res.eArsipCounts || {};
       $('#badge-trash-count').text(AppState.trashCount);
 
@@ -514,176 +550,191 @@ function updateNipFeedback(nipVal) {
   }
 }
 
-function getBupAge(eselon, jabatan) {
+function getBupAge(eselon, jabatan, jenjangJf) {
+  if (typeof BknRulesEngine !== 'undefined' && typeof BknRulesEngine.getBupAge === 'function') {
+    return BknRulesEngine.getBupAge(eselon, jabatan, jenjangJf);
+  }
   var rules = (typeof AppState !== 'undefined' && AppState.bknRules) || {};
   var es = String(eselon || '').toUpperCase().trim();
   var jab = String(jabatan || '').toUpperCase().trim();
-
-  // 1. Jabatan Pimpinan Tinggi (JPT) - Eselon I & II: 60 tahun
   if (es.startsWith('I.') || es.startsWith('II.')) return rules.bupJpt || 60;
-
-  // 2. Jabatan Administrator - Eselon III: 58 tahun
-  if (es.startsWith('III.')) return 58;
-
-  // 3. Jabatan Pengawas/Pelaksana - Eselon IV & V: 58 tahun
-  if (es.startsWith('IV.') || es.startsWith('V.')) return 58;
-
-  // 4. Jabatan Fungsional - analisis dari nama jabatan
-  // JF Ahli Utama: 65 tahun
+  if (es.startsWith('III.') || es.startsWith('IV.') || es.startsWith('V.')) return 58;
+  if (jab.includes('PROFESOR') || jab.includes('GURU BESAR')) return 70;
   if (jab.includes('AHLI UTAMA') || jab.includes('UTAMA')) return 65;
-
-  // JF Ahli Madya: 60 tahun
+  if (jab.includes('DOSEN') || jab.includes('LEKTOR') || jab.includes('ASISTEN AHLI')) return 65;
   if (jab.includes('AHLI MADYA') || jab.includes('MADYA')) return 60;
-
-  // Guru & Dosen (UU Guru dan Dosen): 60 tahun
-  if (jab.includes('GURU') || jab.includes('DOSEN')) return 60;
-
-  // Dokter, Jaksa, Hakim yang diatur UU tersendiri: 60-65 tahun (pakai 60)
-  if (jab.includes('DOKTER') || jab.includes('HAKIM') || jab.includes('JAKSA')) return 60;
-
-  // JF Ahli Pertama & Ahli Muda: 58 tahun
-  if (jab.includes('AHLI PERTAMA') || jab.includes('AHLI MUDA') || jab.includes('PERTAMA') || jab.includes('MUDA')) return 58;
-
-  // JF Keterampilan (Terampil, Mahir, Penyelia): 58 tahun
-  if (jab.includes('TERAMPIL') || jab.includes('MAHIR') || jab.includes('PENYELIA')) return 58;
-
-  // Jika eselon bertuliskan JFT/Fungsional tapi jabatan tidak spesifik: 58 default
-  if (es.includes('JFT') || es.includes('FUNGSIONAL')) return 58;
-
-  // Pelaksana / Non-Eselon: 58 tahun
-  if (es.includes('PELAKSANA') || es.includes('NON')) return 58;
-
-  // Default: 58 tahun
+  if (jab.includes('GURU')) return 60;
+  if (jab.includes('AHLI PERTAMA') || jab.includes('AHLI MUDA') || jab.includes('TERAMPIL') || jab.includes('MAHIR') || jab.includes('PENYELIA')) return 58;
+  if (jab.includes('HAKIM') || jab.includes('JAKSA')) return 60;
   return 58;
 }
 
-/**
- * ========================================================================
- * FASE 2: GENERATOR LEMBAR BIODATA & PROFIL ASN 1 HALAMAN RESMI (PDF)
- * Format: A4 Portrait, Standar Pemerintah Kabupaten Lebong (BKPSDM)
- * ========================================================================
- */
+function formatRupiahCompact(num) {
+  const n = Number(num);
+  if (!n || isNaN(n)) return '-';
+  return 'Rp ' + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
 
-/**
- * ========================================================================
- * FASE 3: KALKULATOR MASA KERJA GOLONGAN (MKG) & KELAYAKAN KP / KGB
- * Regulasi: PP 11/2017 jo. PP 17/2020 (PNS) & PermenPAN-RB 7/2023 (PPPK)
- * ========================================================================
- */
-function calculateMasaKerja(item) {
-  if (!item) return { years: 0, months: 0, text: '-', nextKgbDate: '-', isKgbEligibleThisYear: false, nextKpDate: '-', isKpEligibleThisYear: false };
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const nip = String(item.nip || '').trim();
-  const st = String(item.status_pegawai || '').toUpperCase();
-  const isPppk = st.includes('PPPK');
-
-  let startDate = null;
-  let isEstimated = false;
-
-  if (item.tgl_sk_cpns) {
-    startDate = parseDateSmart(item.tgl_sk_cpns);
-  }
-
-  if ((!startDate || isNaN(startDate)) && nip.length === 18) {
-    const thn = parseInt(nip.substring(8, 12), 10);
-    if (thn >= 1970 && thn <= 2035) {
-      const bln = (!isPppk && nip.substring(12, 14) >= '01' && nip.substring(12, 14) <= '12')
-        ? parseInt(nip.substring(12, 14), 10) - 1
-        : 2; // Default Maret
-      startDate = new Date(thn, bln, 1);
-      isEstimated = true;
-    }
-  }
-
-  if (!startDate || isNaN(startDate)) {
+function calculateMasaKerja(item, refDate) {
+  if (!item) {
     return {
       years: 0,
       months: 0,
       text: '-',
-      startDate: null,
-      isEstimated: false,
       nextKgbDate: '-',
-      nextKgbYear: null,
       isKgbEligibleThisYear: false,
+      isKgbDue: false,
       nextKpDate: '-',
-      nextKpYear: null,
-      isKpEligibleThisYear: false
+      isKpEligibleThisYear: false,
+      isKpDue: false
     };
   }
 
-  // Hitung selisih Tahun dan Bulan secara presisi
-  let years = today.getFullYear() - startDate.getFullYear();
-  let months = today.getMonth() - startDate.getMonth();
-  if (today.getDate() < startDate.getDate()) {
-    months--;
+  if (typeof BknRulesEngine !== 'undefined') {
+    const kgb = BknRulesEngine.calculateKgbProjection(item, refDate);
+    const kp = BknRulesEngine.calculateKpEligibility(item, refDate);
+    return {
+      years: kgb.years,
+      months: kgb.months,
+      text: kgb.text,
+      startDate: kgb.startDate || null,
+      isEstimated: Boolean(kgb.isEstimated),
+      isMaxMkg: Boolean(kgb.isMaxMkg),
+      golonganCode: kgb.golonganCode || '',
+      mkgPattern: kgb.pattern || 'even',
+      nextKgbIso: kgb.nextKgbIso || '',
+      nextKgbDate: kgb.nextKgbDate || '-',
+      nextKgbYear: kgb.nextKgbYear || null,
+      nextMkgYears: kgb.nextMkgYears,
+      spkgbDeadlineIso: kgb.spkgbDeadlineIso || '',
+      spkgbDeadlineText: kgb.spkgbDeadlineText || '-',
+      substantiveKgbEligible: kgb.substantiveEligible !== false,
+      substantiveKgbNotes: kgb.substantiveNotes || [],
+      isKgbEligibleThisYear: Boolean(kgb.isEligibleThisYear),
+      isKgbDue: Boolean(kgb.isDueWithin90Days),
+      kpMode: kp.kpMode || 'reguler',
+      nextKpIso: kp.nextKpIso || '',
+      nextKpDate: kp.nextKpText || '-',
+      nextKpYear: kp.nextKpYear || null,
+      isPeakRank: Boolean(kp.isPeakRank),
+      isKpEligibleThisYear: Boolean(kp.isKpEligibleThisYear),
+      isKpDue: Boolean(kp.isKpDue),
+      mkgAdjustmentYears: kp.mkgAdjustmentYears || 0,
+      siasnWindow: kp.siasnWindow || null,
+      requiredAk: kp.requiredAk,
+      currentAk: kp.currentAk,
+      akRequirementMet: kp.akRequirementMet,
+      kpNotes: kp.notes || []
+    };
   }
-  if (months < 0) {
-    years--;
-    months += 12;
-  }
-  if (years < 0) {
-    years = 0;
-    months = 0;
-  }
-
-  const mkgText = years + ' Thn ' + months + ' Bln';
-
-  // 1. Proyeksi Kenaikan Gaji Berkala (KGB tiap 2 tahun)
-  const curYear = today.getFullYear();
-  const startYear = startDate.getFullYear();
-  let nextKgbYear = startYear + 2;
-  while (nextKgbYear < curYear || (nextKgbYear === curYear && today.getMonth() > startDate.getMonth())) {
-    nextKgbYear += 2;
-  }
-  const nextKgbDateObj = new Date(nextKgbYear, startDate.getMonth(), startDate.getDate());
-  const bulanNames = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const nextKgbText = nextKgbDateObj.getDate() + ' ' + bulanNames[nextKgbDateObj.getMonth() + 1] + ' ' + nextKgbYear;
-  const isKgbEligibleThisYear = (nextKgbYear === curYear);
-
-  // 2. Proyeksi Kenaikan Pangkat Reguler (KP tiap 4 tahun khusus PNS)
-  let nextKpYear = startYear + 4;
-  while (nextKpYear < curYear || (nextKpYear === curYear && today.getMonth() > startDate.getMonth())) {
-    nextKpYear += 4;
-  }
-  const nextKpDateObj = new Date(nextKpYear, startDate.getMonth(), startDate.getDate());
-  const nextKpText = isPppk ? 'Tidak Berlaku (PPPK)' : (nextKpDateObj.getDate() + ' ' + bulanNames[nextKpDateObj.getMonth() + 1] + ' ' + nextKpYear);
-  const isKpEligibleThisYear = (!isPppk && nextKpYear === curYear);
 
   return {
-    years: years,
-    months: months,
-    text: mkgText,
-    startDate: startDate,
-    isEstimated: isEstimated,
-    nextKgbDate: nextKgbText,
-    nextKgbYear: nextKgbYear,
-    isKgbEligibleThisYear: isKgbEligibleThisYear,
-    nextKpDate: nextKpText,
-    nextKpYear: nextKpYear,
-    isKpEligibleThisYear: isKpEligibleThisYear
+    years: 0,
+    months: 0,
+    text: '-',
+    nextKgbDate: '-',
+    isKgbEligibleThisYear: false,
+    isKgbDue: false,
+    nextKpDate: '-',
+    isKpEligibleThisYear: false,
+    isKpDue: false
   };
 }
 
 function updateRealtimeMkgDisplay() {
   const nip = $('#asn-nip').val();
   const tglCpns = $('#asn-tgl-cpns').val();
+  const tglPns = $('#asn-tgl-pns').val();
   const st = $('#asn-status-pegawai').val() || '';
+  const gol = $('#asn-golongan').val() || '';
+  const eselon = $('#asn-eselon').val() || '';
+  const jabatan = $('#asn-jabatan').val() || '';
+  const pendidikan = $('#asn-pendidikan').val() || '';
+
+  const cf = {
+    tmt_pangkat_terakhir: $('#asn-tmt-pangkat').val() || '',
+    tmt_jabatan_terakhir: $('#asn-tmt-jabatan').val() || '',
+    tmt_kgb_terakhir: $('#asn-tmt-kgb').val() || '',
+    mkg_tahun: $('#asn-mkg-tahun').val() || '',
+    mkg_bulan: $('#asn-mkg-bulan').val() || '',
+    tahun_tunda_kgb: $('#asn-tahun-tunda-kgb').val() || '',
+    jenjang_jf: $('#asn-jenjang-jf').val() || '',
+    angka_kredit_kumulatif: $('#asn-ak-kumulatif').val() || '',
+    predikat_kinerja: $('#asn-predikat-kinerja').val() || '',
+    kinerja_2thn_status: $('#asn-kinerja-2thn').val() || '',
+    tingkat_potensial: $('#asn-tingkat-potensial').val() || '',
+    status_disiplin: $('#asn-status-disiplin').val() || '',
+    gaji_pokok_terakhir: $('#asn-gaji-pokok').val() || ''
+  };
 
   const tempItem = {
     nip: nip,
+    jabatan: jabatan,
+    pangkat_golongan: gol,
+    eselon: eselon,
+    pendidikan: pendidikan,
     tgl_sk_cpns: tglCpns,
-    status_pegawai: st
+    tgl_sk_pns: tglPns,
+    status_pegawai: st,
+    custom_fields: cf
   };
 
   const mkg = calculateMasaKerja(tempItem);
-  const estNote = mkg.isEstimated ? ' <span class="badge bg-secondary" style="font-size:0.65rem;">Estimasi TMT NIP</span>' : '';
+  const estNote = mkg.isEstimated
+    ? ' <span class="badge bg-secondary" style="font-size:0.65rem;">Estimasi</span>'
+    : '';
 
-  $('#mkg-calc-display').html(mkg.text + estNote);
-  $('#mkg-next-kgb').text(mkg.nextKgbDate);
-  $('#mkg-next-kp').text(mkg.nextKpDate);
+  $('#mkg-calc-display').html(esc(mkg.text) + estNote);
+
+  let kgbHtml = esc(mkg.nextKgbDate);
+  if (!mkg.isMaxMkg && mkg.nextMkgYears !== null && mkg.nextMkgYears !== undefined && mkg.nextKgbDate !== '-') {
+    kgbHtml += ' <span class="text-muted">(MKG ' + esc(mkg.nextMkgYears) + ' Thn';
+    if (mkg.spkgbDeadlineText && mkg.spkgbDeadlineText !== '-') {
+      kgbHtml += ', SPKGB maks. ' + esc(mkg.spkgbDeadlineText);
+    }
+    kgbHtml += ')</span>';
+  }
+  $('#mkg-next-kgb').html(kgbHtml);
+
+  let kpHtml = esc(mkg.nextKpDate);
+  if (mkg.siasnWindow && mkg.siasnWindow.windowText && !mkg.isPeakRank) {
+    kpHtml += ' <span class="text-muted">(SIASN: ' + esc(mkg.siasnWindow.windowText) + ')</span>';
+  }
+  $('#mkg-next-kp').html(kpHtml);
+
+  if (typeof BknRulesEngine !== 'undefined') {
+    const pen = BknRulesEngine.calculatePensiunProjection(tempItem);
+    const bupEl = $('#mkg-next-bup');
+    if (bupEl.length) {
+      if (pen.applicable) {
+        let penText = pen.tmtPensiunText + ' (BUP ' + pen.bupAge + ' Thn, Hak ' + pen.pensionBenefit.percentage + '%';
+        if (pen.pensionBenefit.amount) {
+          penText += ' ~ ' + formatRupiahCompact(pen.pensionBenefit.amount);
+        }
+        penText += ')';
+        bupEl.text(penText);
+      } else {
+        bupEl.text(pen.isPppk ? 'Mengikuti Masa Perjanjian Kerja PPPK' : '-');
+      }
+    }
+
+    if (cf.predikat_kinerja && cf.tingkat_potensial) {
+      const nb = BknRulesEngine.evaluateNineBox(cf.predikat_kinerja, cf.tingkat_potensial, $('#asn-box').val());
+      if (nb.valid) {
+        const boxSelect = $('#asn-box');
+        if (boxSelect.find('option[value="' + nb.canonicalLabel.replace(/"/g, '\\"') + '"]').length === 0) {
+          boxSelect.prepend('<option value="' + esc(nb.canonicalLabel) + '">' + esc(nb.canonicalLabel) + '</option>');
+        }
+        boxSelect.val(nb.canonicalLabel);
+        $('#asn-ninebox-recommendation').removeClass('d-none').html(
+          '<strong>Kotak ' + nb.box + ' (' + esc(nb.successionStatus) + '):</strong> ' +
+          esc(nb.recommendations.join(' '))
+        );
+      }
+    } else {
+      $('#asn-ninebox-recommendation').addClass('d-none').empty();
+    }
+  }
 }
 
 

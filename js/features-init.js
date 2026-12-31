@@ -9,182 +9,51 @@
  * FASE 1: SISTEM PENGINGAT JATUH TEMPO KONTRAK PPPK & KGB (ALERT ENGINE)
  * ========================================================================
  */
-let CachedAlertsData = { list: [], summary: { total: 0, darurat: 0, siaga: 0, waspada: 0, kadaluarsa: 0, kontrak: 0, kgb: 0 } };
+let CachedAlertsData = {
+  list: [],
+  bupAlerts: [],
+  summary: { total: 0, darurat: 0, siaga: 0, waspada: 0, kadaluarsa: 0, kontrak: 0, kgb: 0, kp: 0, bup15m: 0 }
+};
 
 function calculateAlertEngine(asnList) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const alerts = [];
-  let cntDarurat = 0;
-  let cntSiaga = 0;
-  let cntWaspada = 0;
-  let cntKadaluarsa = 0;
-  let cntKontrak = 0;
-  let cntKgb = 0;
-
-  (asnList || []).forEach(item => {
-    const nip = String(item.nip || '').trim();
-    const st = String(item.status_pegawai || '').toUpperCase();
-    const isPppk = st.includes('PPPK');
-
-    // 1. PENGINGAT JATUH TEMPO KONTRAK PPPK
-    if (isPppk) {
-      let tglAkhirKontrak = parseDateSmart(item.tgl_sk_pns);
-      let isEstimated = false;
-
-      if (!tglAkhirKontrak && item.tgl_sk_cpns) {
-        const start = parseDateSmart(item.tgl_sk_cpns);
-        if (start) {
-          tglAkhirKontrak = new Date(start.getFullYear() + 1, start.getMonth(), start.getDate());
-        }
-      }
-
-      if (!tglAkhirKontrak && nip.length === 18) {
-        const thnAngkat = parseInt(nip.substring(8, 12), 10);
-        if (thnAngkat >= 2019 && thnAngkat <= 2030) {
-          tglAkhirKontrak = new Date(thnAngkat + 1, 11, 31);
-          isEstimated = true;
-        }
-      }
-
-      if (tglAkhirKontrak) {
-        tglAkhirKontrak.setHours(0, 0, 0, 0);
-        const diffDays = Math.ceil((tglAkhirKontrak.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-        let urgency = '';
-        let badgeClass = '';
-        let urgencyLabel = '';
-
-        if (diffDays < 0) {
-          urgency = 'Kadaluarsa';
-          urgencyLabel = 'Lewat ' + Math.abs(diffDays) + ' Hari';
-          badgeClass = 'bg-dark text-white border';
-          cntKadaluarsa++;
-        } else if (diffDays <= 30) {
-          urgency = 'Darurat';
-          urgencyLabel = 'Sisa ' + diffDays + ' Hari';
-          badgeClass = 'bg-danger text-white';
-          cntDarurat++;
-        } else if (diffDays <= 60) {
-          urgency = 'Siaga';
-          urgencyLabel = 'Sisa ' + diffDays + ' Hari';
-          badgeClass = 'bg-warning text-dark';
-          cntSiaga++;
-        } else if (diffDays <= 90) {
-          urgency = 'Waspada';
-          urgencyLabel = 'Sisa ' + diffDays + ' Hari';
-          badgeClass = 'bg-info text-dark';
-          cntWaspada++;
-        }
-
-        if (urgency) {
-          cntKontrak++;
-          const dStr = tglAkhirKontrak.getDate() + '/' + (tglAkhirKontrak.getMonth() + 1) + '/' + tglAkhirKontrak.getFullYear();
-          alerts.push({
-            id_record: item.id_record,
-            nip: nip,
-            nama: item.nama || '-',
-            jabatan: item.jabatan || '-',
-            opd: item.opd || '-',
-            status_pegawai: item.status_pegawai || 'PPPK',
-            jenisAlert: 'Kontrak PPPK',
-            tglTarget: dStr,
-            targetDateObj: tglAkhirKontrak,
-            diffDays: diffDays,
-            urgency: urgency,
-            urgencyLabel: urgencyLabel,
-            badgeClass: badgeClass,
-            isEstimated: isEstimated
-          });
-        }
-      }
-    }
-
-    // 2. PENGINGAT KENAIKAN GAJI BERKALA (KGB TIAP 2 TAHUN)
-    if (nip.length === 18) {
-      const thnAngkat = parseInt(nip.substring(8, 12), 10);
-      if (thnAngkat >= 1980 && thnAngkat <= 2030) {
-        const curYear = today.getFullYear();
-        let nextKgbYear = thnAngkat + 2;
-        while (nextKgbYear < curYear) {
-          nextKgbYear += 2;
-        }
-
-        const blnAngkat = isPppk ? 2 : (parseInt(nip.substring(12, 14), 10) - 1 || 2);
-        let kgbDate = new Date(nextKgbYear, blnAngkat, 1);
-        kgbDate.setHours(0, 0, 0, 0);
-
-        let diffDaysKgb = Math.ceil((kgbDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDaysKgb < -90) {
-          kgbDate = new Date(nextKgbYear + 2, blnAngkat, 1);
-          kgbDate.setHours(0, 0, 0, 0);
-          diffDaysKgb = Math.ceil((kgbDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        }
-
-        let urgencyKgb = '';
-        let badgeClassKgb = '';
-        let urgencyLabelKgb = '';
-
-        if (diffDaysKgb < 0 && diffDaysKgb >= -90) {
-          urgencyKgb = 'Kadaluarsa';
-          urgencyLabelKgb = 'Lewat ' + Math.abs(diffDaysKgb) + ' Hari';
-          badgeClassKgb = 'bg-dark text-white border';
-          cntKadaluarsa++;
-        } else if (diffDaysKgb >= 0 && diffDaysKgb <= 30) {
-          urgencyKgb = 'Darurat';
-          urgencyLabelKgb = 'Sisa ' + diffDaysKgb + ' Hari';
-          badgeClassKgb = 'bg-danger text-white';
-          cntDarurat++;
-        } else if (diffDaysKgb > 30 && diffDaysKgb <= 60) {
-          urgencyKgb = 'Siaga';
-          urgencyLabelKgb = 'Sisa ' + diffDaysKgb + ' Hari';
-          badgeClassKgb = 'bg-warning text-dark';
-          cntSiaga++;
-        } else if (diffDaysKgb > 60 && diffDaysKgb <= 90) {
-          urgencyKgb = 'Waspada';
-          urgencyLabelKgb = 'Sisa ' + diffDaysKgb + ' Hari';
-          badgeClassKgb = 'bg-info text-dark';
-          cntWaspada++;
-        }
-
-        if (urgencyKgb) {
-          cntKgb++;
-          const kgbStr = kgbDate.getDate() + '/' + (kgbDate.getMonth() + 1) + '/' + kgbDate.getFullYear();
-          alerts.push({
-            id_record: item.id_record,
-            nip: nip,
-            nama: item.nama || '-',
-            jabatan: item.jabatan || '-',
-            opd: item.opd || '-',
-            status_pegawai: item.status_pegawai || (isPppk ? 'PPPK' : 'PNS'),
-            jenisAlert: 'KGB',
-            tglTarget: kgbStr,
-            targetDateObj: kgbDate,
-            diffDays: diffDaysKgb,
-            urgency: urgencyKgb,
-            urgencyLabel: urgencyLabelKgb,
-            badgeClass: badgeClassKgb,
-            isEstimated: false
-          });
-        }
-      }
-    }
-  });
-
-  alerts.sort((a, b) => a.diffDays - b.diffDays);
-
+  if (typeof BknRulesEngine !== 'undefined' && typeof BknRulesEngine.buildUnifiedAlerts === 'function') {
+    const bundle = BknRulesEngine.buildUnifiedAlerts(asnList || [], new Date(), {});
+    const mappedBup = (bundle.bupAlerts || []).map(b => {
+      const urg = b.sisaBulan <= 0 ? 'Kadaluarsa' : (b.sisaBulan <= 6 ? 'Darurat' : (b.sisaBulan <= 12 ? 'Siaga' : 'Waspada'));
+      const bCls = b.sisaBulan <= 0 ? 'bg-dark text-white border' : (b.sisaBulan <= 6 ? 'bg-danger text-white' : (b.sisaBulan <= 12 ? 'bg-warning text-dark' : 'bg-info text-dark'));
+      return {
+        id_record: b.id_record,
+        nip: b.nip,
+        nama: b.nama,
+        jabatan: b.jabatan,
+        opd: b.opd,
+        status_pegawai: 'PNS',
+        jenisAlert: 'Pensiun BUP',
+        tglTarget: b.tglTargetHuman || b.tglTarget,
+        diffDays: b.diffDays,
+        urgency: urg,
+        urgencyLabel: b.sisaBulan <= 0 ? 'Sudah BUP' : ('Sisa ' + b.sisaBulan + ' Bln'),
+        badgeClass: bCls,
+        isEstimated: false,
+        sopNote: b.sopStage + (b.kpPengabdianEligible ? ' | Layak KP Pengabdian' : '')
+      };
+    });
+    const normalizedUrgent = (bundle.urgentAlerts || []).map(u => ({
+      ...u,
+      tglTarget: u.tglTargetHuman || u.tglTarget
+    }));
+    return {
+      list: normalizedUrgent,
+      bupAlerts: mappedBup,
+      allCombined: normalizedUrgent.concat(mappedBup),
+      summary: bundle.summary
+    };
+  }
   return {
-    list: alerts,
-    summary: {
-      total: alerts.length,
-      darurat: cntDarurat,
-      siaga: cntSiaga,
-      waspada: cntWaspada,
-      kadaluarsa: cntKadaluarsa,
-      kontrak: cntKontrak,
-      kgb: cntKgb
-    }
+    list: [],
+    bupAlerts: [],
+    allCombined: [],
+    summary: { total: 0, darurat: 0, siaga: 0, waspada: 0, kadaluarsa: 0, kontrak: 0, kgb: 0, kp: 0, bup15m: 0 }
   };
 }
 
@@ -192,15 +61,22 @@ function renderDashboardAlerts() {
   CachedAlertsData = calculateAlertEngine(AppState.asnList);
   const sum = CachedAlertsData.summary;
 
-  if (sum.total > 0) {
-    $('#badge-nav-alert-count').text(sum.total).removeClass('d-none');
+  if (sum.total > 0 || (sum.bup15m && sum.bup15m > 0)) {
+    $('#badge-nav-alert-count').text(sum.total + (sum.bup15m || 0)).removeClass('d-none');
     $('#banner-alert-box').removeClass('d-none');
 
-    let descText = 'Terdapat ';
     const parts = [];
     if (sum.kontrak > 0) parts.push('<b>' + sum.kontrak + ' Kontrak PPPK</b>');
-    if (sum.kgb > 0) parts.push('<b>' + sum.kgb + ' Kenaikan Gaji Berkala (KGB)</b>');
-    descText += parts.join(' dan ') + ' yang jatuh tempo dalam 90 hari ke depan (&le; 90 Hari).';
+    if (sum.kgb > 0) parts.push('<b>' + sum.kgb + ' KGB</b>');
+    if (sum.kp > 0) parts.push('<b>' + sum.kp + ' Usul KP</b>');
+
+    let descText = '';
+    if (parts.length > 0) {
+      descText += 'Terdapat ' + parts.join(', ') + ' jatuh tempo dalam 90 hari ke depan.';
+    }
+    if (sum.bup15m > 0) {
+      descText += (descText ? ' ' : '') + 'Persiapan DPCP/SIASN Pensiun BUP (&le;15 bln): <b>' + sum.bup15m + ' PNS</b>.';
+    }
     if (sum.darurat > 0) descText += ' <span class="badge bg-danger ms-1">' + sum.darurat + ' Darurat (&le;30 Hari)</span>';
     if (sum.siaga > 0) descText += ' <span class="badge bg-warning text-dark ms-1">' + sum.siaga + ' Siaga</span>';
 
@@ -220,7 +96,8 @@ function openAlertDetailsModal() {
   $('#stat-alert-waspada').text(sum.waspada);
   $('#stat-alert-kadaluarsa').text(sum.kadaluarsa);
 
-  const opdList = Array.from(new Set(CachedAlertsData.list.map(a => a.opd).filter(Boolean))).sort();
+  const sourceForOpd = CachedAlertsData.allCombined || CachedAlertsData.list;
+  const opdList = Array.from(new Set(sourceForOpd.map(a => a.opd).filter(Boolean))).sort();
   let opdOpts = '<option value="">Semua OPD (' + opdList.length + ' OPD)</option>';
   opdList.forEach(opd => {
     opdOpts += '<option value="' + esc(opd) + '">' + esc(opd) + '</option>';
@@ -239,8 +116,14 @@ function renderAlertModalTable() {
   const fUrgency = $('#alert-filter-urgency').val();
   const fOpd = $('#alert-filter-opd').val();
 
-  let filtered = CachedAlertsData.list.filter(item => {
-    if (fType && item.jenisAlert !== fType) return false;
+  const sourceList = fType === 'Pensiun BUP'
+    ? (CachedAlertsData.bupAlerts || [])
+    : (fType === '__ALL_WITH_BUP__'
+        ? (CachedAlertsData.allCombined || CachedAlertsData.list)
+        : CachedAlertsData.list);
+
+  let filtered = sourceList.filter(item => {
+    if (fType && fType !== '__ALL_WITH_BUP__' && item.jenisAlert !== fType) return false;
     if (fUrgency && item.urgency !== fUrgency) return false;
     if (fOpd && item.opd !== fOpd) return false;
     return true;
@@ -253,12 +136,22 @@ function renderAlertModalTable() {
 
   let rowsHtml = '';
   filtered.forEach((item, idx) => {
-    const typeBadge = item.jenisAlert === 'Kontrak PPPK'
-      ? '<span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle rounded-pill"><i class="bi bi-file-earmark-text me-1"></i>Kontrak PPPK</span>'
-      : '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill"><i class="bi bi-cash-stack me-1"></i>Berkala KGB</span>';
+    let typeBadge = '';
+    if (item.jenisAlert === 'Kontrak PPPK') {
+      typeBadge = '<span class="badge bg-warning bg-opacity-10 text-warning-emphasis border border-warning-subtle rounded-pill"><i class="bi bi-file-earmark-text me-1"></i>Kontrak PPPK</span>';
+    } else if (item.jenisAlert === 'Kenaikan Pangkat') {
+      typeBadge = '<span class="badge bg-info bg-opacity-10 text-info-emphasis border border-info-subtle rounded-pill"><i class="bi bi-award me-1"></i>Usul KP</span>';
+    } else if (item.jenisAlert === 'Pensiun BUP') {
+      typeBadge = '<span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle rounded-pill"><i class="bi bi-hourglass-split me-1"></i>Pensiun BUP</span>';
+    } else {
+      typeBadge = '<span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill"><i class="bi bi-cash-stack me-1"></i>Berkala KGB</span>';
+    }
 
     const estTag = item.isEstimated
-      ? ' <span class="badge bg-light text-secondary border small" title="Dihitung dari Tahun Pengangkatan NIP">Estimasi</span>'
+      ? ' <span class="badge bg-light text-secondary border small" title="Dihitung melalui rantai fallback TMT">Estimasi</span>'
+      : '';
+    const sopSub = item.sopNote
+      ? '<div class="text-muted" style="font-size:0.72rem;">' + esc(item.sopNote) + '</div>'
       : '';
 
     rowsHtml += '<tr>'
@@ -266,9 +159,9 @@ function renderAlertModalTable() {
       + '<td class="font-monospace small fw-semibold">' + esc(item.nip) + '</td>'
       + '<td class="fw-semibold">' + esc(item.nama) + '</td>'
       + '<td class="small">' + esc(item.opd) + '</td>'
-      + '<td>' + typeBadge + '</td>'
+      + '<td>' + typeBadge + sopSub + '</td>'
       + '<td class="small font-monospace">' + esc(item.tglTarget) + estTag + '</td>'
-      + '<td class="text-center"><span class="badge ' + item.badgeClass + ' rounded-pill px-2 py-1">' + item.urgencyLabel + '</span></td>'
+      + '<td class="text-center"><span class="badge ' + item.badgeClass + ' rounded-pill px-2 py-1">' + esc(item.urgencyLabel) + '</span></td>'
       + '<td class="text-center">'
       + '  <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 btn-alert-edit-asn" data-id="' + esc(item.id_record) + '" title="Buka Form Edit Data ASN">'
       + '    <i class="bi bi-pencil-square me-1"></i>Update SK'
@@ -285,8 +178,14 @@ function exportAlertsToExcel() {
   const fUrgency = $('#alert-filter-urgency').val();
   const fOpd = $('#alert-filter-opd').val();
 
-  const filtered = CachedAlertsData.list.filter(item => {
-    if (fType && item.jenisAlert !== fType) return false;
+  const sourceList = fType === 'Pensiun BUP'
+    ? (CachedAlertsData.bupAlerts || [])
+    : (fType === '__ALL_WITH_BUP__'
+        ? (CachedAlertsData.allCombined || CachedAlertsData.list)
+        : CachedAlertsData.list);
+
+  const filtered = sourceList.filter(item => {
+    if (fType && fType !== '__ALL_WITH_BUP__' && item.jenisAlert !== fType) return false;
     if (fUrgency && item.urgency !== fUrgency) return false;
     if (fOpd && item.opd !== fOpd) return false;
     return true;
@@ -297,10 +196,10 @@ function exportAlertsToExcel() {
     return;
   }
 
-  const headers = ['No', 'NIP', 'Nama Pegawai', 'Jabatan', 'OPD / Unit Kerja', 'Status Pegawai', 'Jenis Pengingat', 'Tanggal Jatuh Tempo', 'Sisa Hari', 'Kategori Urgensi', 'Keterangan'];
+  const headers = ['No', 'NIP', 'Nama Pegawai', 'Jabatan', 'OPD / Unit Kerja', 'Status Pegawai', 'Jenis Pengingat', 'Tanggal Jatuh Tempo', 'Sisa Hari', 'Kategori Urgensi', 'Catatan SOP BKN'];
   const dataRows = [
-    ['PEMERINTAH KABUPATEN LEBONG - DAFTAR TINDAK LANJUT JATUH TEMPO'],
-    ['Pengingat Kontrak Kerja PPPK & Kenaikan Gaji Berkala (KGB)'],
+    ['PEMERINTAH KABUPATEN LEBONG - DAFTAR TINDAK LANJUT JATUH TEMPO KEPEGAWAIAN'],
+    ['Kontrak Kerja PPPK, KGB, Kenaikan Pangkat (12 Periode), & Persiapan Pensiun BUP'],
     ['Dicetak pada: ' + new Date().toLocaleString('id-ID') + ' | Oleh: ' + (AppState.user ? AppState.user.nama_lengkap : '-')],
     [],
     headers
@@ -318,7 +217,7 @@ function exportAlertsToExcel() {
       item.tglTarget,
       item.diffDays,
       item.urgency,
-      item.isEstimated ? 'Estimasi Siklus NIP' : 'Berdasarkan Tanggal SK'
+      (item.sopNote ? item.sopNote + ' | ' : '') + (item.isEstimated ? 'Estimasi Fallback' : 'Berdasarkan SK')
     ]);
   });
 
@@ -1899,8 +1798,12 @@ $(document).ready(function () {
     }
   });
 
-  // Update Realtime MKG di modal ASN saat NIP / TMT berubah
-  $('#asn-nip, #asn-tgl-cpns, #asn-status-pegawai').on('input change', function () {
+  // Update Realtime MKG, KP, BUP & 9-Box di modal ASN saat parameter berubah
+  $(
+    '#asn-nip, #asn-jabatan, #asn-golongan, #asn-eselon, #asn-pendidikan, #asn-tgl-cpns, #asn-tgl-pns, #asn-status-pegawai, ' +
+    '#asn-tmt-pangkat, #asn-tmt-jabatan, #asn-tmt-kgb, #asn-mkg-tahun, #asn-mkg-bulan, #asn-tahun-tunda-kgb, ' +
+    '#asn-jenjang-jf, #asn-ak-kumulatif, #asn-predikat-kinerja, #asn-kinerja-2thn, #asn-tingkat-potensial, #asn-status-disiplin, #asn-gaji-pokok'
+  ).on('input change', function () {
     updateRealtimeMkgDisplay();
   });
 
@@ -1936,6 +1839,36 @@ $(document).ready(function () {
       const k = $(this).attr('data-cat-key');
       if (k) customPayload[k] = $(this).val() || '';
     });
+
+    // Sertakan parameter teknis regulasi BKN & penilaian 9-Box
+    customPayload.tmt_pangkat_terakhir = ($('#asn-tmt-pangkat').val() || '').trim();
+    customPayload.tmt_jabatan_terakhir = ($('#asn-tmt-jabatan').val() || '').trim();
+    customPayload.tmt_kgb_terakhir = ($('#asn-tmt-kgb').val() || '').trim();
+    customPayload.mkg_tahun = ($('#asn-mkg-tahun').val() || '').trim();
+    customPayload.mkg_bulan = ($('#asn-mkg-bulan').val() || '').trim();
+    customPayload.tahun_tunda_kgb = ($('#asn-tahun-tunda-kgb').val() || '').trim();
+    customPayload.jenjang_jf = ($('#asn-jenjang-jf').val() || '').trim();
+    customPayload.angka_kredit_kumulatif = ($('#asn-ak-kumulatif').val() || '').trim();
+    customPayload.predikat_kinerja = ($('#asn-predikat-kinerja').val() || '').trim();
+    customPayload.kinerja_2thn_status = ($('#asn-kinerja-2thn').val() || '').trim();
+    customPayload.tingkat_potensial = ($('#asn-tingkat-potensial').val() || '').trim();
+    customPayload.status_disiplin = ($('#asn-status-disiplin').val() || '').trim();
+    customPayload.gaji_pokok_terakhir = ($('#asn-gaji-pokok').val() || '').trim();
+
+    if (
+      typeof BknRulesEngine !== 'undefined' &&
+      customPayload.predikat_kinerja &&
+      customPayload.tingkat_potensial
+    ) {
+      const nbSync = BknRulesEngine.evaluateNineBox(
+        customPayload.predikat_kinerja,
+        customPayload.tingkat_potensial,
+        $('#asn-box').val()
+      );
+      if (nbSync.valid) {
+        $('#asn-box').val(nbSync.canonicalLabel);
+      }
+    }
 
     const payload = {
       id_record: $('#asn-id').val(),
@@ -2432,7 +2365,11 @@ $(document).ready(function () {
         btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Catatan Riwayat');
         if (res && res.success) {
           $('#form-riwayat-karir')[0].reset();
+          $('#rwy-sync-profile').prop('checked', true);
           loadAsnRiwayatList(currentRiwayatAsn.nip);
+          if (res.profileSynced) {
+            loadAllApplicationData(true);
+          }
         } else {
           Swal.fire('Gagal', (res && res.message) || 'Gagal menyimpan riwayat.', 'warning');
         }
@@ -2448,7 +2385,11 @@ $(document).ready(function () {
         nomor_sk: $('#rwy-nomor-sk').val().trim(),
         tanggal_sk: $('#rwy-tgl-sk').val(),
         tmt: $('#rwy-tmt').val(),
-        uraian: $('#rwy-uraian').val().trim()
+        uraian: $('#rwy-uraian').val().trim(),
+        golongan_sk: ($('#rwy-golongan-sk').val() || '').trim(),
+        mkg_tahun_sk: ($('#rwy-mkg-tahun-sk').val() || '').trim(),
+        mkg_bulan_sk: ($('#rwy-mkg-bulan-sk').val() || '').trim(),
+        sync_to_profile: $('#rwy-sync-profile').is(':checked')
       });
   });
 

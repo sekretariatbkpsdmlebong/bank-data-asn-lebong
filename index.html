@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="id">
 
 <head>
@@ -62,7 +62,7 @@
           <ul class="login-brand-features">
             <li>
               <i class="bi bi-grid-3x3-gap-fill" aria-hidden="true"></i>
-              <span>Matriks Pemetaan Box Talenta (9-Box) sesuai standar PermenPANRB No. 3 Tahun 2020.</span>
+              <span>Matriks Pemetaan Box Talenta (9-Box) sesuai PermenPANRB No. 3 Tahun 2020 jo. No. 20 Tahun 2025.</span>
             </li>
             <li>
               <i class="bi bi-qr-code-scan" aria-hidden="true"></i>
@@ -430,11 +430,12 @@
                     </h3>
                     <small class="text-muted">Prioritas tindak lanjut administrasi kepegawaian OPD</small>
                   </div>
-                  <div class="btn-group btn-group-sm" role="group">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Filter jatuh tempo kepegawaian OPD">
                     <button type="button" class="btn btn-primary btn-op-due-filter active" data-filter="all">Semua</button>
                     <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="kgb">KGB</button>
                     <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="kp">KP</button>
                     <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="bup">BUP</button>
+                    <button type="button" class="btn btn-outline-secondary btn-op-due-filter" data-filter="kontrak">Kontrak</button>
                   </div>
                 </div>
                 <div class="table-responsive flex-grow-1" style="max-height: 390px; overflow-y: auto;">
@@ -679,7 +680,7 @@
             <div class="card content-card p-3 h-100">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <h3 class="h6 fw-bold mb-0"><i class="bi bi-grid-3x3-gap me-1" style="color: var(--ink-secondary);" aria-hidden="true"></i> Matriks Pemetaan Box Talenta (9-Box)</h3>
-                <span class="badge bg-light text-dark border small">PermenPANRB 3/2020</span>
+                <span class="badge bg-light text-dark border small">PermenPANRB 3/2020 jo. 20/2025</span>
               </div>
               <div id="chart-box" class="svg-chart-host"></div>
             </div>
@@ -692,8 +693,8 @@
             <div class="card content-card p-3">
               <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                 <div>
-                  <h3 class="h6 fw-bold mb-0"><i class="bi bi-hourglass-split text-danger me-1" aria-hidden="true"></i> Daftar ASN Mendekati Usia Pensiun</h3>
-                  <small class="text-muted">BUP berdasarkan jabatan (PP 11/2017): JPT 60 thn, JF Ahli Madya 60 thn, JF Ahli Utama 65 thn, Guru 60 thn, lainnya 58 thn</small>
+                  <h3 class="h6 fw-bold mb-0"><i class="bi bi-hourglass-split text-danger me-1" aria-hidden="true"></i> Daftar PNS Mendekati Usia Pensiun (BUP)</h3>
+                  <small class="text-muted">Khusus PNS (PP 11/2017 &amp; UU 14/2005): JPT/JF Madya/Guru 60 thn, JF Utama/Dosen 65 thn, Profesor 70 thn, lainnya 58 thn</small>
                 </div>
                 <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle rounded-pill" id="badge-pensiun-count">0 pegawai</span>
               </div>
@@ -722,15 +723,12 @@
               </div>
               <!-- Legenda BUP -->
               <div class="mt-2 px-1" style="font-size: 0.72rem; color: var(--ink-muted);">
-                <strong>Keterangan BUP:</strong>
-                JPT Pratama/Madya (Eselon I-II) = 60 thn |
-                Administrator (Eselon III) = 58 thn |
-                Pengawas/Pelaksana (Eselon IV-V) = 58 thn |
-                JF Ahli Utama = 65 thn |
-                JF Ahli Madya = 60 thn |
-                JF Ahli Pertama/Muda = 58 thn |
-                Guru/Dosen = 60 thn |
-                Default = 58 thn
+                <strong>Keterangan BUP PNS:</strong>
+                Profesor / Guru Besar = 70 thn |
+                JF Ahli Utama &amp; Dosen = 65 thn |
+                JPT (Eselon I-II), JF Ahli Madya &amp; Guru = 60 thn |
+                Administrator (Eselon III), Pengawas (Eselon IV), Pelaksana, JF Ahli Pertama/Muda &amp; JF Keterampilan = 58 thn |
+                TMT Pensiun berlaku tanggal 1 bulan berikutnya (PPPK mengikuti berakhirnya masa perjanjian kerja).
               </div>
             </div>
           </div>
@@ -1102,24 +1100,134 @@
                 <label for="asn-tgl-pns" class="form-label small fw-semibold" id="label-asn-tgl-pns">Tanggal SK PNS (100%)</label>
                 <input type="date" id="asn-tgl-pns" class="form-control">
               </div>
-              <!-- Panel Kalkulasi Realtime Masa Kerja Golongan (MKG) & Proyeksi -->
+              <!-- Panel Kalkulasi Realtime Masa Kerja Golongan (MKG), KP & BUP -->
               <div class="col-12 mt-1">
-                <div class="card p-2 border-primary-subtle bg-light small" id="box-mkg-realtime">
-                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div>
-                      <span class="text-secondary fw-semibold"><i class="bi bi-hourglass-split text-primary me-1"></i>Masa Kerja (MKG):</span>
+                <div class="card p-2 border-primary-subtle bkn-realtime-panel small" id="box-mkg-realtime">
+                  <div class="row g-2 align-items-center">
+                    <div class="col-md-6">
+                      <span class="text-secondary fw-semibold"><i class="bi bi-hourglass-split text-primary me-1" aria-hidden="true"></i>Masa Kerja (MKG):</span>
                       <b class="text-primary ms-1" id="mkg-calc-display">-</b>
                     </div>
-                    <div>
-                      <span class="text-secondary fw-semibold"><i class="bi bi-cash-stack text-success me-1"></i>Jadwal KGB Berikutnya:</span>
-                      <b class="text-dark ms-1" id="mkg-next-kgb">-</b>
+                    <div class="col-md-6">
+                      <span class="text-secondary fw-semibold"><i class="bi bi-cash-stack text-success me-1" aria-hidden="true"></i>Proyeksi KGB:</span>
+                      <b class="ms-1" id="mkg-next-kgb">-</b>
                     </div>
-                    <div>
-                      <span class="text-secondary fw-semibold"><i class="bi bi-award text-info me-1"></i>Jadwal Naik Pangkat:</span>
-                      <b class="text-dark ms-1" id="mkg-next-kp">-</b>
+                    <div class="col-md-6">
+                      <span class="text-secondary fw-semibold"><i class="bi bi-award text-info me-1" aria-hidden="true"></i>Proyeksi KP (12 Periode):</span>
+                      <b class="ms-1" id="mkg-next-kp">-</b>
+                    </div>
+                    <div class="col-md-6">
+                      <span class="text-secondary fw-semibold"><i class="bi bi-calendar2-check text-danger me-1" aria-hidden="true"></i>Proyeksi Pensiun BUP:</span>
+                      <b class="ms-1" id="mkg-next-bup">-</b>
                     </div>
                   </div>
                 </div>
+              </div>
+
+              <!-- Parameter Presisi Regulasi BKN & Penilaian Talenta 9-Box -->
+              <div class="col-12">
+                <details class="bkn-tech-details">
+                  <summary class="bkn-tech-summary">
+                    <span><i class="bi bi-clipboard2-data text-primary me-1" aria-hidden="true"></i>Parameter Presisi SK (KGB, KP, Fungsional) &amp; Penilaian 9-Box</span>
+                    <span class="small text-muted">Opsional (kosongkan untuk fallback otomatis)</span>
+                  </summary>
+                  <div class="bkn-tech-body pt-3">
+                    <div class="row g-3">
+                      <div class="col-md-3">
+                        <label for="asn-predikat-kinerja" class="form-label small fw-semibold">Predikat SKP Terakhir</label>
+                        <select id="asn-predikat-kinerja" class="form-select form-select-sm">
+                          <option value="">-- Belum Diisi --</option>
+                          <option value="Sangat Baik">Sangat Baik (Di Atas Ekspektasi)</option>
+                          <option value="Baik">Baik (Sesuai Ekspektasi)</option>
+                          <option value="Butuh Perbaikan">Butuh Perbaikan (Di Bawah Ekspektasi)</option>
+                          <option value="Kurang">Kurang (Di Bawah Ekspektasi)</option>
+                          <option value="Sangat Kurang">Sangat Kurang (Di Bawah Ekspektasi)</option>
+                        </select>
+                      </div>
+                      <div class="col-md-3">
+                        <label for="asn-tingkat-potensial" class="form-label small fw-semibold">Tingkat Potensial (Komite)</label>
+                        <select id="asn-tingkat-potensial" class="form-select form-select-sm">
+                          <option value="">-- Belum Diisi --</option>
+                          <option value="Tinggi">Tinggi</option>
+                          <option value="Menengah">Menengah</option>
+                          <option value="Rendah">Rendah</option>
+                        </select>
+                      </div>
+                      <div class="col-md-3">
+                        <label for="asn-kinerja-2thn" class="form-label small fw-semibold">Evaluasi SKP 2 Tahun</label>
+                        <select id="asn-kinerja-2thn" class="form-select form-select-sm">
+                          <option value="">-- Standar --</option>
+                          <option value="Memenuhi (Min. Baik 2 Thn)">Memenuhi (Min. Baik 2 Thn)</option>
+                          <option value="Sangat Baik 2 Thn">Sangat Baik 2 Thn Berturut-turut</option>
+                          <option value="Belum Memenuhi">Belum Memenuhi</option>
+                        </select>
+                      </div>
+                      <div class="col-md-3">
+                        <label for="asn-status-disiplin" class="form-label small fw-semibold">Catatan Disiplin</label>
+                        <select id="asn-status-disiplin" class="form-select form-select-sm">
+                          <option value="">Bebas Hukuman</option>
+                          <option value="Bebas Hukuman">Bebas Hukuman</option>
+                          <option value="Ringan">Hukuman Ringan</option>
+                          <option value="Sedang">Hukuman Sedang</option>
+                          <option value="Berat">Hukuman Berat</option>
+                          <option value="Penundaan KGB">Penundaan KGB</option>
+                        </select>
+                      </div>
+                      <div class="col-12">
+                        <div id="asn-ninebox-recommendation" class="alert alert-info py-2 px-3 small mb-0 d-none"></div>
+                      </div>
+
+                      <div class="col-md-4">
+                        <label for="asn-tmt-pangkat" class="form-label small fw-semibold">TMT Pangkat Terakhir</label>
+                        <input type="date" id="asn-tmt-pangkat" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-4">
+                        <label for="asn-tmt-jabatan" class="form-label small fw-semibold">TMT Pelantikan Jabatan</label>
+                        <input type="date" id="asn-tmt-jabatan" class="form-control form-control-sm">
+                      </div>
+                      <div class="col-md-4">
+                        <label for="asn-tmt-kgb" class="form-label small fw-semibold">TMT KGB Terakhir</label>
+                        <input type="date" id="asn-tmt-kgb" class="form-control form-control-sm">
+                      </div>
+
+                      <div class="col-md-3">
+                        <label for="asn-mkg-tahun" class="form-label small fw-semibold">MKG SK Dasar (Thn)</label>
+                        <input type="number" id="asn-mkg-tahun" class="form-control form-control-sm" min="0" max="35" placeholder="Contoh: 6">
+                      </div>
+                      <div class="col-md-3">
+                        <label for="asn-mkg-bulan" class="form-label small fw-semibold">MKG Sisa Bulan (0-11)</label>
+                        <input type="number" id="asn-mkg-bulan" class="form-control form-control-sm" min="0" max="11" placeholder="Contoh: 0">
+                      </div>
+                      <div class="col-md-3">
+                        <label for="asn-tahun-tunda-kgb" class="form-label small fw-semibold">Tunda KGB (Thn)</label>
+                        <input type="number" id="asn-tahun-tunda-kgb" class="form-control form-control-sm" min="0" max="5" placeholder="0">
+                      </div>
+                      <div class="col-md-3">
+                        <label for="asn-gaji-pokok" class="form-label small fw-semibold">Gaji Pokok Terakhir (Rp)</label>
+                        <input type="number" id="asn-gaji-pokok" class="form-control form-control-sm" min="0" step="100" placeholder="Opsional estimasi pensiun">
+                      </div>
+
+                      <div class="col-md-6">
+                        <label for="asn-jenjang-jf" class="form-label small fw-semibold">Jenjang Jabatan Fungsional (JF)</label>
+                        <select id="asn-jenjang-jf" class="form-select form-select-sm">
+                          <option value="">-- Otomatis / Non-JF --</option>
+                          <option value="Ahli Pertama">Ahli Pertama (Koef. 12,5/thn)</option>
+                          <option value="Ahli Muda">Ahli Muda (Koef. 25/thn)</option>
+                          <option value="Ahli Madya">Ahli Madya (Koef. 37,5/thn)</option>
+                          <option value="Ahli Utama">Ahli Utama (Koef. 50/thn)</option>
+                          <option value="Pemula">Pemula (Koef. 3,75/thn)</option>
+                          <option value="Terampil">Terampil (Koef. 5/thn)</option>
+                          <option value="Mahir">Mahir (Koef. 12,5/thn)</option>
+                          <option value="Penyelia">Penyelia (Koef. 25/thn)</option>
+                        </select>
+                      </div>
+                      <div class="col-md-6">
+                        <label for="asn-ak-kumulatif" class="form-label small fw-semibold">Saldo Angka Kredit (AK) Konversi</label>
+                        <input type="number" id="asn-ak-kumulatif" class="form-control form-control-sm" min="0" step="0.01" placeholder="Contoh: 112.5">
+                      </div>
+                    </div>
+                  </div>
+                </details>
               </div>
             </div>
             <!-- Dynamic Custom Attributes Form Container -->
@@ -1437,9 +1545,12 @@
               <div class="col-md-4">
                 <label for="alert-filter-type" class="form-label small fw-semibold mb-1">Jenis Pengingat</label>
                 <select id="alert-filter-type" class="form-select form-select-sm">
-                  <option value="">Semua Jenis (Kontrak PPPK & KGB)</option>
+                  <option value="">Mendesak &le; 90 Hari (Kontrak PPPK, KGB &amp; KP)</option>
+                  <option value="__ALL_WITH_BUP__">Semua Termasuk Persiapan BUP (&le; 15 Bln)</option>
                   <option value="Kontrak PPPK">Khusus Kontrak Kerja PPPK</option>
                   <option value="KGB">Khusus Kenaikan Gaji Berkala (KGB)</option>
+                  <option value="Kenaikan Pangkat">Khusus Usul Kenaikan Pangkat (12 Periode)</option>
+                  <option value="Pensiun BUP">Khusus Persiapan Pensiun BUP (&le; 15 Bln)</option>
                 </select>
               </div>
               <div class="col-md-4">
@@ -1846,6 +1957,16 @@
                       <td class="bg-light fw-bold text-secondary">Proyeksi KGB Berikutnya</td>
                       <td id="dash-modal-proyeksi-kgb" class="fw-semibold text-success">-</td>
                     </tr>
+                    <tr>
+                      <td class="bg-light fw-bold text-secondary">Proyeksi Kenaikan Pangkat</td>
+                      <td id="dash-modal-proyeksi-kp" class="fw-semibold">-</td>
+                      <td class="bg-light fw-bold text-secondary">Proyeksi Pensiun BUP</td>
+                      <td id="dash-modal-proyeksi-pensiun" class="fw-semibold">-</td>
+                    </tr>
+                    <tr>
+                      <td class="bg-light fw-bold text-secondary">Rekomendasi Talenta 9-Box</td>
+                      <td colspan="3" id="dash-modal-rekomendasi-box" class="small">-</td>
+                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -1986,9 +2107,29 @@
                         <input type="date" id="rwy-tmt" class="form-control form-control-sm">
                       </div>
                     </div>
-                    <div class="mb-3">
+                    <div class="row g-2 mb-2">
+                      <div class="col-6">
+                        <label for="rwy-golongan-sk" class="form-label small fw-semibold mb-1">Golongan pada SK</label>
+                        <input type="text" id="rwy-golongan-sk" class="form-control form-control-sm" placeholder="Contoh: Penata (III/c)">
+                      </div>
+                      <div class="col-3">
+                        <label for="rwy-mkg-tahun-sk" class="form-label small fw-semibold mb-1">MKG (Thn)</label>
+                        <input type="number" id="rwy-mkg-tahun-sk" class="form-control form-control-sm" min="0" max="35" placeholder="Thn">
+                      </div>
+                      <div class="col-3">
+                        <label for="rwy-mkg-bulan-sk" class="form-label small fw-semibold mb-1">MKG (Bln)</label>
+                        <input type="number" id="rwy-mkg-bulan-sk" class="form-control form-control-sm" min="0" max="11" placeholder="Bln">
+                      </div>
+                    </div>
+                    <div class="mb-2">
                       <label for="rwy-uraian" class="form-label small fw-semibold mb-1">Uraian / Keterangan <span class="text-danger">*</span></label>
-                      <textarea id="rwy-uraian" class="form-control form-control-sm" rows="3" required placeholder="Contoh: Naik pangkat ke Penata Tk. I (III/d) pada Dinas Kesehatan"></textarea>
+                      <textarea id="rwy-uraian" class="form-control form-control-sm" rows="2" required placeholder="Contoh: Naik pangkat ke Penata Tk. I (III/d) pada Dinas Kesehatan"></textarea>
+                    </div>
+                    <div class="form-check mb-3">
+                      <input class="form-check-input" type="checkbox" id="rwy-sync-profile" checked>
+                      <label class="form-check-label small" for="rwy-sync-profile">
+                        Sinkronkan TMT &amp; MKG ke profil utama pegawai
+                      </label>
                     </div>
                     <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold" id="btn-save-riwayat">
                       <i class="bi bi-check2-circle me-1"></i> Simpan Catatan Riwayat
@@ -2084,6 +2225,7 @@
   <!-- Modul JavaScript Frontend (dimuat berurutan sesuai dependensi) -->
   <script src="js/config.js"></script>
   <script src="js/api-bridge.js"></script>
+  <script src="js/bkn-rules-engine.js"></script>
   <script src="js/core.js"></script>
   <script src="js/dashboard-charts.js"></script>
   <script src="js/asn-export-import.js"></script>

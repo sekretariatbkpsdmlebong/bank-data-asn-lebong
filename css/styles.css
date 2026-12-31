@@ -1562,3 +1562,45 @@
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+/* Panel kalkulasi real-time & akordeon parameter regulasi BKN (terang & gelap) */
+.bkn-realtime-panel {
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.bkn-tech-details {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-subtle);
+  padding: 0 12px;
+}
+
+.bkn-tech-details[open] {
+  padding-bottom: 14px;
+}
+
+.bkn-tech-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 2px;
+  cursor: pointer;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  user-select: none;
+}
+
+.bkn-tech-summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.bkn-tech-body {
+  border-top: 1px solid var(--border-default);
+}
