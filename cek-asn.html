@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cek Data &amp; Proyeksi Layanan ASN - BKPSDM Kabupaten Lebong</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Lexend:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet"
+    integrity="sha384-XGjxtQfXaH2tnPFa9x+ruJTuLE3Aa6LhHSWRr1XeTyhezb4abCG4ccI5AkVDxqC+" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body class="public-page-body">
+  <a href="#main-content" class="skip-to-main">Lewati ke konten utama</a>
+
+  <header class="public-topbar">
+    <div class="public-topbar-inner">
+      <div class="public-brand-group">
+        <img id="public-brand-logo" alt="Logo Pemerintah Kabupaten Lebong" width="42" height="48"
+          fetchpriority="high" class="public-brand-logo d-none">
+        <span id="public-brand-fallback" class="public-brand-fallback" aria-hidden="true">
+          <i class="bi bi-building-check fs-5" aria-hidden="true"></i>
+        </span>
+        <div>
+          <div class="public-brand-title">BKPSDM Kabupaten Lebong</div>
+          <div class="public-brand-sub">Layanan Mandiri Cek Data &amp; Proyeksi ASN</div>
+        </div>
+      </div>
+
+      <nav class="public-nav-actions" aria-label="Navigasi Halaman Publik">
+        <button type="button" id="btn-public-theme" class="btn-public-nav" aria-pressed="false"
+          aria-label="Aktifkan mode tema gelap">
+          <i class="bi bi-moon-stars-fill" aria-hidden="true"></i>
+          <span id="public-theme-label">Gelap</span>
+        </button>
+        <a href="index.html" id="btn-back-to-login" class="btn-public-nav">
+          <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+          <span>Login Operator / Admin</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" class="public-main">
+    <section class="public-search-card" aria-labelledby="heading-cek-asn">
+      <h1 id="heading-cek-asn" class="public-page-heading">Cek Ringkasan Data &amp; Proyeksi Layanan ASN</h1>
+      <p class="public-page-lead">
+        Masukkan 18 digit NIP dan Tanggal Lahir Anda untuk melihat profil kepegawaian beserta jadwal proyeksi Kenaikan Gaji Berkala (KGB), Kenaikan Pangkat, dan Batas Usia Pensiun (BUP).
+      </p>
+
+      <div id="public-prefill-notice" class="public-notice-banner mb-3 d-none" role="status">
+        <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>
+        <span>NIP terisi dari tautan. Masukkan Tanggal Lahir Anda untuk menampilkan data.</span>
+      </div>
+
+      <form id="public-lookup-form" novalidate>
+        <div class="public-hp-trap" aria-hidden="true">
+          <label for="public-hp-trap">Jangan diisi jika Anda manusia</label>
+          <input type="text" id="public-hp-trap" name="hp_trap" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="public-form-grid">
+          <div>
+            <div class="public-field-label-row">
+              <label for="public-nip" class="public-field-label">NIP (18 Digit)</label>
+              <span id="public-nip-counter" class="public-nip-counter" aria-live="off">0/18 digit</span>
+            </div>
+            <input type="text" id="public-nip" name="nip" class="public-input nip-mono"
+              inputmode="numeric" pattern="[0-9]{18}" maxlength="24"
+              placeholder="Contoh: 198504122010011003" autocomplete="off"
+              aria-describedby="public-nip-help" required>
+            <div id="public-nip-help" class="form-text small mt-1" style="color: var(--pub-ink-muted);">
+              Spasi atau tanda hubung otomatis dibersihkan saat ditempel.
+            </div>
+          </div>
+
+          <div>
+            <div class="public-field-label-row">
+              <label for="public-tgl-lahir" class="public-field-label">Tanggal Lahir</label>
+            </div>
+            <input type="date" id="public-tgl-lahir" name="tgl_lahir" class="public-input"
+              aria-describedby="public-dob-help" required>
+            <div id="public-dob-help" class="form-text small mt-1" style="color: var(--pub-ink-muted);">
+              Digunakan untuk memverifikasi kesesuaian identitas NIP.
+            </div>
+          </div>
+
+          <div class="public-form-actions-cell d-flex flex-wrap gap-2">
+            <button type="submit" id="btn-submit-lookup" class="btn-public-submit">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <span id="btn-submit-label">Tampilkan Ringkasan</span>
+            </button>
+            <button type="button" id="btn-reset-lookup" class="btn-public-secondary d-none">
+              <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+              <span>Bersihkan</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- State 1: Awal / Kosong -->
+    <section id="public-empty-state" class="public-state-box" aria-labelledby="heading-empty-state">
+      <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-shield-check fs-3 flex-shrink-0" style="color: var(--pub-teal);" aria-hidden="true"></i>
+        <div>
+          <h2 id="heading-empty-state" class="h6 fw-bold mb-1">Perlindungan Privasi Data Kepegawaian</h2>
+          <p class="small mb-0" style="color: var(--pub-ink-muted); line-height: 1.55;">
+            Halaman publik ini hanya menampilkan identitas jabatan dasar dan proyeksi jadwal layanan kepegawaian berdasarkan regulasi BKN. Dokumen E-Arsip, rincian gaji pokok, catatan disiplin, penilaian kinerja (SKP), serta pemetaan talenta hanya dapat diakses melalui akun resmi berwenang.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- State 2: Memuat -->
+    <section id="public-loading-state" class="public-state-box d-none" role="status" aria-live="polite">
+      <div class="d-flex align-items-center gap-3">
+        <div class="spinner-border spinner-border-sm flex-shrink-0" style="color: var(--pub-teal);" aria-hidden="true"></div>
+        <div>
+          <div class="fw-bold small">Memverifikasi NIP dan menghitung proyeksi layanan...</div>
+          <div class="small" style="color: var(--pub-ink-muted);">Mohon tunggu sebentar, sedang terhubung ke server BKPSDM Kabupaten Lebong.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- State 3: Tidak Ditemukan / Validasi Gagal -->
+    <section id="public-error-state" class="public-state-box public-state-error d-none" role="alert">
+      <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-exclamation-octagon-fill fs-4 flex-shrink-0" style="color: var(--status-danger);" aria-hidden="true"></i>
+        <div>
+          <h2 class="h6 fw-bold mb-1" id="public-error-title">Pencarian Belum Berhasil</h2>
+          <p class="small mb-2" id="public-error-message">-</p>
+          <p class="small mb-0" style="color: var(--pub-ink-muted);">
+            Periksa kembali 18 digit NIP dan Tanggal Lahir Anda. Apabila data pegawai baru belum terdaftar, silakan hubungi Operator Kepegawaian pada OPD masing-masing.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- State 4: Rate Limited -->
+    <section id="public-ratelimit-state" class="public-state-box public-state-ratelimit d-none" role="alert">
+      <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-hourglass-split fs-4 flex-shrink-0" style="color: var(--pub-gold-ink);" aria-hidden="true"></i>
+        <div>
+          <h2 class="h6 fw-bold mb-1">Batas Permintaan Sementara Tercapai</h2>
+          <p class="small mb-1" id="public-ratelimit-message">
+            Terlalu banyak permintaan pengecekan dalam waktu singkat.
+          </p>
+          <div class="small fw-bold" style="color: var(--pub-gold-ink);">
+            Dapat mencoba kembali dalam <span id="public-ratelimit-countdown" class="nip-mono">60</span> detik.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- State 5: Hasil Pencarian -->
+    <section id="public-result-section" class="d-none" aria-labelledby="res-nama">
+      <div id="res-estimation-banner" class="public-notice-banner mt-3 d-none" role="status">
+        <i class="bi bi-info-circle-fill me-1" aria-hidden="true"></i>
+        <span>
+          Kartu bertanda <strong>Estimasi</strong> dihitung menggunakan TMT pengangkatan dasar/anatomi NIP karena tanggal SK terakhir belum dilengkapi. Koordinasikan dengan Operator Kepegawaian OPD untuk pemutakhiran data.
+        </span>
+      </div>
+
+      <article class="public-profile-card">
+        <div class="public-profile-header">
+          <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <span id="res-status-badge" class="public-badge-teal">PNS</span>
+              <span id="res-gender-badge" class="public-badge-gold">Pria</span>
+            </div>
+            <h2 id="res-nama" class="public-profile-name">-</h2>
+            <div class="nip-mono small mt-1" style="color: var(--pub-ink-muted);">
+              NIP. <span id="res-nip">-</span>
+            </div>
+          </div>
+
+          <div class="public-profile-actions">
+            <button type="button" id="btn-copy-share-link" class="btn-public-secondary">
+              <i class="bi bi-share" aria-hidden="true"></i>
+              <span id="btn-copy-share-label">Salin Tautan Cek NIP</span>
+            </button>
+            <button type="button" id="btn-print-summary" class="btn-public-secondary">
+              <i class="bi bi-printer" aria-hidden="true"></i>
+              <span>Cetak Ringkasan</span>
+            </button>
+          </div>
+        </div>
+
+        <dl class="public-meta-dl">
+          <div>
+            <dt>Jabatan Saat Ini</dt>
+            <dd id="res-jabatan">-</dd>
+          </div>
+          <div>
+            <dt>Pangkat / Golongan Ruang</dt>
+            <dd id="res-golongan">-</dd>
+          </div>
+          <div>
+            <dt>Unit Kerja / OPD</dt>
+            <dd id="res-opd">-</dd>
+          </div>
+          <div>
+            <dt>Pendidikan Terakhir</dt>
+            <dd id="res-pendidikan">-</dd>
+          </div>
+          <div>
+            <dt>Masa Kerja Golongan (MKG)</dt>
+            <dd id="res-mkg-profile">-</dd>
+          </div>
+          <div>
+            <dt>Tanggal Acuan Perhitungan</dt>
+            <dd id="res-ref-date" class="nip-mono">-</dd>
+          </div>
+        </dl>
+      </article>
+
+      <div class="public-proj-grid">
+        <!-- Kartu 1: KGB -->
+        <article class="public-proj-card public-proj-card-primary" aria-labelledby="title-proj-kgb">
+          <div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <h3 id="title-proj-kgb" class="public-proj-title">
+                <i class="bi bi-calendar-check me-1" aria-hidden="true"></i>Kenaikan Gaji Berkala
+              </h3>
+              <span id="badge-est-kgb" class="public-badge-gold d-none">Estimasi</span>
+            </div>
+            <div class="small mb-1" style="color: var(--pub-ink-muted);">Proyeksi TMT KGB Berikutnya</div>
+            <div id="res-kgb-next" class="public-proj-highlight">-</div>
+          </div>
+
+          <dl class="public-proj-rows">
+            <div class="public-proj-row">
+              <dt>MKG Terhitung</dt>
+              <dd id="res-kgb-mkg">-</dd>
+            </div>
+            <div class="public-proj-row">
+              <dt>Tangga MKG Berikutnya</dt>
+              <dd id="res-kgb-step">-</dd>
+            </div>
+            <div class="public-proj-row">
+              <dt>Batas Terbit SPKGB (H-2 Bln)</dt>
+              <dd id="res-kgb-spkgb">-</dd>
+            </div>
+          </dl>
+          <p id="res-kgb-note" class="public-proj-note">-</p>
+        </article>
+
+        <!-- Kartu 2: Kenaikan Pangkat -->
+        <article class="public-proj-card public-proj-card-primary" aria-labelledby="title-proj-kp">
+          <div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <h3 id="title-proj-kp" class="public-proj-title">
+                <i class="bi bi-award me-1" aria-hidden="true"></i>Kenaikan Pangkat
+              </h3>
+              <span id="badge-est-kp" class="public-badge-gold d-none">Estimasi</span>
+            </div>
+            <div class="small mb-1" style="color: var(--pub-ink-muted);">Proyeksi Periode KP Berikutnya</div>
+            <div id="res-kp-next" class="public-proj-highlight">-</div>
+          </div>
+
+          <dl class="public-proj-rows">
+            <div class="public-proj-row">
+              <dt>Skema KP</dt>
+              <dd id="res-kp-mode">-</dd>
+            </div>
+            <div class="public-proj-row">
+              <dt>Proyeksi Golongan</dt>
+              <dd id="res-kp-gol">-</dd>
+            </div>
+            <div class="public-proj-row">
+              <dt>Jendela Usul SIASN</dt>
+              <dd id="res-kp-window">-</dd>
+            </div>
+          </dl>
+          <p id="res-kp-note" class="public-proj-note">-</p>
+        </article>
+
+        <!-- Kartu 3: Pensiun BUP / Masa Perjanjian Kerja -->
+        <article class="public-proj-card public-proj-card-gold" aria-labelledby="title-proj-pensiun">
+          <div>
+            <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+              <h3 id="title-proj-pensiun" class="public-proj-title">
+                <i class="bi bi-person-check me-1" aria-hidden="true"></i><span id="label-title-pensiun">Pensiun BUP</span>
+              </h3>
+            </div>
+            <div id="label-sub-pensiun" class="small mb-1" style="color: var(--pub-ink-muted);">Proyeksi TMT Pensiun BUP</div>
+            <div id="res-pen-tmt" class="public-proj-highlight">-</div>
+          </div>
+
+          <dl class="public-proj-rows">
+            <div class="public-proj-row">
+              <dt id="label-pen-row1">Batas Usia Pensiun</dt>
+              <dd id="res-pen-row1">-</dd>
+            </div>
+            <div class="public-proj-row">
+              <dt id="label-pen-row2">Verifikasi DPCP</dt>
+              <dd id="res-pen-row2">-</dd>
+            </div>
+            <div class="public-proj-row">
+              <dt id="label-pen-row3">Batas Usul SIASN</dt>
+              <dd id="res-pen-row3">-</dd>
+            </div>
+          </dl>
+          <p id="res-pen-note" class="public-proj-note">-</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="public-footer">
+    <span>BKPSDM Pemerintah Kabupaten Lebong - Sistem Informasi Bank Data ASN</span>
+    <span>Ringkasan informasi layanan kepegawaian (bukan dokumen SK resmi)</span>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/api-bridge.js"></script>
+  <script src="js/public-cek-asn.js"></script>
+</body>
+
+</html>
