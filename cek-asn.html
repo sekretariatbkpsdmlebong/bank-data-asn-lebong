@@ -50,7 +50,41 @@
   </header>
 
   <main id="main-content" class="public-main">
-    <section class="public-search-card" aria-labelledby="heading-cek-asn">
+    <!-- Layar Pemeliharaan Layanan Publik -->
+    <section id="public-maintenance-state" class="public-maintenance-card d-none" role="status" aria-live="polite"
+      aria-labelledby="heading-public-maintenance">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+        <span class="maint-status-pill">
+          <i class="bi bi-cone-striped me-1" aria-hidden="true"></i>Mode Pemeliharaan Sementara
+        </span>
+      </div>
+      <h1 id="heading-public-maintenance" class="public-page-heading mb-2">
+        Layanan Cek Data ASN Sedang Dalam Pemeliharaan
+      </h1>
+      <p id="public-maintenance-message" class="public-maint-lead mb-3">
+        Layanan mandiri Cek Data dan Proyeksi Layanan ASN sedang dinonaktifkan sementara untuk pemeliharaan basis data oleh BKPSDM Kabupaten Lebong. Silakan kunjungi halaman ini kembali beberapa saat lagi.
+      </p>
+
+      <div id="public-maintenance-recovery-wrap" class="maint-recovery-box mb-3 d-none">
+        <div class="maint-recovery-label">
+          <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Estimasi Layanan Aktif Kembali
+        </div>
+        <div id="public-maintenance-recovery" class="maint-recovery-value">-</div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 pt-1">
+        <button type="button" id="btn-retry-public-status" class="btn-public-submit">
+          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+          <span id="btn-retry-public-label">Periksa Status Kembali</span>
+        </button>
+        <a href="index.html" class="btn-public-secondary text-decoration-none">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          <span>Login Administrator BKPSDM</span>
+        </a>
+      </div>
+    </section>
+
+    <section id="public-search-card" class="public-search-card" aria-labelledby="heading-cek-asn">
       <h1 id="heading-cek-asn" class="public-page-heading">Cek Ringkasan Data &amp; Proyeksi Layanan ASN</h1>
       <p class="public-page-lead">
         Masukkan 18 digit NIP dan Tanggal Lahir Anda untuk melihat profil kepegawaian beserta jadwal proyeksi Kenaikan Gaji Berkala (KGB), Kenaikan Pangkat, dan Batas Usia Pensiun (BUP).

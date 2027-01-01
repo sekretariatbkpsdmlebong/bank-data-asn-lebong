@@ -2290,3 +2290,189 @@
   color: #cbd8d3;
   border-color: rgba(255, 255, 255, 0.22);
 }
+
+/* Mode Pemeliharaan: Banner Admin, Sakelar Kontrol, & Layar Pemberitahuan (WCAG AA Terang/Gelap) */
+.admin-maintenance-banner {
+  background-color: #fff8e6;
+  border: 1px solid #d99b26;
+  border-left: 4px solid #b47d1e;
+  border-radius: 12px;
+  color: #4a3204;
+  padding: 0.85rem 1rem;
+}
+
+[data-bs-theme="dark"] .admin-maintenance-banner,
+.dark .admin-maintenance-banner {
+  background-color: #291f0a;
+  border-color: #b47d1e;
+  color: #fef3c7;
+}
+
+.maint-chip-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background-color: #991b1b;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0.18rem 0.62rem;
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+[data-bs-theme="dark"] .maint-chip-off,
+.dark .maint-chip-off {
+  background-color: #7f1d1d;
+  color: #fecaca;
+  border: 1px solid rgba(254, 202, 202, 0.3);
+}
+
+.maint-status-pill {
+  display: inline-flex;
+  align-items: center;
+  background-color: #fef3c7;
+  color: #4a3204;
+  border: 1px solid #d99b26;
+  border-radius: 999px;
+  padding: 0.28rem 0.78rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+[data-bs-theme="dark"] .maint-status-pill,
+.dark .maint-status-pill {
+  background-color: #3b2a0b;
+  color: #fef3c7;
+  border-color: #d99b26;
+}
+
+.login-maint-notice {
+  background-color: #fff8e6;
+  border: 1px solid #d99b26;
+  border-radius: 10px;
+  color: #4a3204;
+  padding: 0.72rem 0.85rem;
+  font-size: 0.81rem;
+  line-height: 1.48;
+}
+
+[data-bs-theme="dark"] .login-maint-notice,
+.dark .login-maint-notice {
+  background-color: #291f0a;
+  border-color: #b47d1e;
+  color: #fef3c7;
+}
+
+.public-maintenance-card {
+  background-color: var(--pub-surface, #ffffff);
+  border: 1px solid var(--pub-border, #d5e0dc);
+  border-top: 4px solid #b47d1e;
+  border-radius: 16px;
+  padding: 1.5rem 1.35rem;
+  box-shadow: 0 8px 24px -12px rgba(15, 36, 31, 0.14);
+}
+
+@media (min-width: 768px) {
+  .public-maintenance-card {
+    padding: 2rem 2.1rem;
+  }
+}
+
+.public-maint-lead {
+  color: var(--pub-ink, #10241f);
+  font-size: 0.96rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.maint-recovery-box {
+  background-color: #f4f8f7;
+  border: 1px solid #cbd9d4;
+  border-radius: 10px;
+  padding: 0.75rem 0.95rem;
+}
+
+[data-bs-theme="dark"] .maint-recovery-box,
+.dark .maint-recovery-box {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.maint-recovery-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #364d46;
+}
+
+[data-bs-theme="dark"] .maint-recovery-label,
+.dark .maint-recovery-label {
+  color: #b8ccc5;
+}
+
+.maint-recovery-value {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0f3d38;
+  margin-top: 0.15rem;
+}
+
+[data-bs-theme="dark"] .maint-recovery-value,
+.dark .maint-recovery-value {
+  color: #f0fdf4;
+}
+
+#operator-maintenance-section {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem 1rem;
+}
+
+.operator-maint-card {
+  width: 100%;
+  max-width: 580px;
+  background-color: var(--card, #ffffff);
+  color: var(--foreground, #0f241f);
+  border: 1px solid var(--border, #d5e0dc);
+  border-top: 4px solid #b47d1e;
+  border-radius: 16px;
+  padding: 1.5rem 1.25rem;
+  box-shadow: 0 14px 36px -14px rgba(15, 36, 31, 0.18);
+}
+
+@media (min-width: 576px) {
+  .operator-maint-card {
+    padding: 2rem 2rem;
+  }
+}
+
+.service-switch-tile {
+  border: 1px solid var(--border, #d5e0dc);
+  border-radius: 12px;
+  padding: 0.95rem 1rem;
+  background-color: var(--bg-canvas, #f7faf9);
+  height: 100%;
+}
+
+[data-bs-theme="dark"] .service-switch-tile,
+.dark .service-switch-tile {
+  background-color: rgba(255, 255, 255, 0.03);
+  border-color: var(--border, rgba(255, 255, 255, 0.14));
+}
+
+.service-switch-input.form-check-input {
+  width: 2.85rem;
+  height: 1.55rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.maint-min-tap {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

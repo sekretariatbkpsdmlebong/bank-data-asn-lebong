@@ -55,7 +55,16 @@
           );
         }
         if (!parsed || parsed.ok !== true) {
-          throw new Error((parsed && parsed.error) || "Terjadi kesalahan pada server GAS.");
+          const apiErr = new Error(
+            (parsed && parsed.error) || "Terjadi kesalahan pada server GAS."
+          );
+          if (parsed && parsed.code) {
+            apiErr.code = String(parsed.code);
+          }
+          if (parsed && parsed.serviceStatus) {
+            apiErr.serviceStatus = parsed.serviceStatus;
+          }
+          throw apiErr;
         }
         if (typeof successHandler === "function") {
           successHandler(parsed.data, userObject);
@@ -69,6 +78,23 @@
             : err instanceof Error
               ? err
               : new Error(String(err || "Gagal terhubung ke backend GAS."));
+        if (err && err.code && !normalized.code) {
+          normalized.code = err.code;
+        }
+        if (err && err.serviceStatus && !normalized.serviceStatus) {
+          normalized.serviceStatus = err.serviceStatus;
+        }
+        if (
+          normalized &&
+          normalized.code === "SERVICE_DISABLED" &&
+          action !== "loginUser" &&
+          action !== "publicLookupAsnByNip" &&
+          typeof globalScope.onGasServiceDisabled === "function"
+        ) {
+          if (globalScope.onGasServiceDisabled(normalized, action) === true) {
+            return;
+          }
+        }
         if (typeof failureHandler === "function") {
           failureHandler(normalized, userObject);
         } else if (typeof console !== "undefined" && console.error) {

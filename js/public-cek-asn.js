@@ -161,6 +161,68 @@
     setHidden("public-result-section", activeState !== "result");
   }
 
+  function applyPublicServiceStatus(statusRes) {
+    var isEnabled = !statusRes || statusRes.publicLookupEnabled !== false;
+    if (!isEnabled) {
+      clearRateLimitCountdown();
+      setSubmitting(false);
+      setHidden("public-search-card", true);
+      setHidden("public-empty-state", true);
+      setHidden("public-loading-state", true);
+      setHidden("public-error-state", true);
+      setHidden("public-ratelimit-state", true);
+      setHidden("public-result-section", true);
+
+      var msg =
+        String((statusRes && (statusRes.publicMessage || statusRes.message)) || "").trim() ||
+        "Layanan mandiri Cek Data dan Proyeksi Layanan ASN sedang dinonaktifkan sementara untuk pemeliharaan basis data oleh BKPSDM Kabupaten Lebong. Silakan kunjungi halaman ini kembali beberapa saat lagi.";
+      setText("public-maintenance-message", msg);
+
+      var rec = String((statusRes && statusRes.estimatedRecovery) || "").trim();
+      setHidden("public-maintenance-recovery-wrap", !rec);
+      if (rec) {
+        setText("public-maintenance-recovery", rec);
+      }
+      setHidden("public-maintenance-state", false);
+      return true;
+    }
+
+    setHidden("public-maintenance-state", true);
+    setHidden("public-search-card", false);
+    showOnlyState(currentVerifiedNip ? "result" : "empty");
+    return false;
+  }
+
+  function checkPublicServiceStatus(isManualRetry) {
+    if (
+      !globalScope.google ||
+      !globalScope.google.script ||
+      !globalScope.google.script.run
+    ) {
+      return;
+    }
+    var retryBtn = byId("btn-retry-public-status");
+    var retryLbl = byId("btn-retry-public-label");
+    if (isManualRetry && retryBtn) {
+      retryBtn.disabled = true;
+      if (retryLbl) retryLbl.textContent = "Memeriksa Status...";
+    }
+
+    globalScope.google.script.run
+      .withSuccessHandler(function (res) {
+        if (retryBtn) retryBtn.disabled = false;
+        if (retryLbl) retryLbl.textContent = "Periksa Status Kembali";
+        if (res && typeof res === "object") {
+          applyPublicServiceStatus(res);
+        }
+      })
+      .withFailureHandler(function () {
+        if (retryBtn) retryBtn.disabled = false;
+        if (retryLbl) retryLbl.textContent = "Periksa Status Kembali";
+      })
+      .getServiceStatus();
+  }
+
   function setSubmitting(isSubmitting) {
     var btn = byId("btn-submit-lookup");
     var lbl = byId("btn-submit-label");
@@ -350,6 +412,13 @@
     var resetBtn = byId("btn-reset-lookup");
     var copyBtn = byId("btn-copy-share-link");
     var printBtn = byId("btn-print-summary");
+    var retryMaintBtn = byId("btn-retry-public-status");
+
+    if (retryMaintBtn) {
+      retryMaintBtn.addEventListener("click", function () {
+        checkPublicServiceStatus(true);
+      });
+    }
 
     var updateCounter = function () {
       if (!nipInput || !nipCounter) return;
@@ -439,6 +508,14 @@
             setSubmitting(false);
             if (!res || res.success !== true) {
               var code = (res && res.code) || "";
+              if (code === "SERVICE_DISABLED") {
+                applyPublicServiceStatus({
+                  publicLookupEnabled: false,
+                  publicMessage: res && res.message,
+                  estimatedRecovery: res && res.estimatedRecovery,
+                });
+                return;
+              }
               if (code === "RATE_LIMITED") {
                 startRateLimitCountdown(
                   res && res.retryAfterSeconds,
@@ -486,10 +563,12 @@
         applyPublicTheme(readStoredTheme());
         loadPublicLogo();
         initDomBindings();
+        checkPublicServiceStatus(false);
       });
     } else {
       loadPublicLogo();
       initDomBindings();
+      checkPublicServiceStatus(false);
     }
   }
 
@@ -499,5 +578,7 @@
     buildShareNipUrl: buildShareNipUrl,
     applyPublicTheme: applyPublicTheme,
     renderLookupResult: renderLookupResult,
+    applyPublicServiceStatus: applyPublicServiceStatus,
+    checkPublicServiceStatus: checkPublicServiceStatus,
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -624,6 +624,12 @@ function getLogActionBadge(aksi) {
   if (aksi.includes('UBAH') || aksi.includes('RENAME') || aksi.includes('RESET')) {
     return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">${esc(aksi)}</span>`;
   }
+  if (aksi === 'CONFIG_LAYANAN') {
+    return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">${esc(aksi)}</span>`;
+  }
+  if (aksi === 'LOGIN_DIBATASI') {
+    return `<span class="badge bg-danger-subtle text-danger border border-danger-subtle font-monospace">${esc(aksi)}</span>`;
+  }
   if (aksi === 'LOGIN') {
     return `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle font-monospace">${esc(aksi)}</span>`;
   }
@@ -1419,8 +1425,9 @@ $(document).ready(function () {
     }, 350);
   });
 
-  // 1. Panggil Logo Instansi segera saat halaman dibuka
+  // 1. Panggil Logo Instansi & status layanan segera saat halaman dibuka
   loadBrandLogo();
+  refreshPublicServiceStatusForLogin();
 
   // 2. Toggle lihat sandi login
   $('#toggle-pwd').on('click', function () {
@@ -1457,6 +1464,18 @@ $(document).ready(function () {
       .withSuccessHandler(function (res) {
         btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
         if (!res.success) {
+          if (res.code === 'SERVICE_DISABLED') {
+            $('#login-password').val('');
+            showOperatorMaintenanceScreen(
+              res.serviceStatus || {
+                operatorServiceEnabled: false,
+                operatorMessage: res.message,
+                estimatedRecovery: res.estimatedRecovery || ''
+              },
+              res.message
+            );
+            return;
+          }
           Swal.fire({ icon: 'error', title: 'Gagal Masuk', text: res.message, confirmButtonColor: getSwalTone('primary') });
           return;
         }
@@ -1575,9 +1594,179 @@ $(document).ready(function () {
 
   // 6B. Toggle Mode Tema Gelap / Terang di Top Bar
   applyTheme(ThemeStore.get(), true);
-  $('#btn-toggle-theme').on('click', function () {
+  $('#btn-toggle-theme, #btn-maint-toggle-theme').on('click', function () {
     const current = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'dark' : 'light';
     applyTheme(current === 'dark' ? 'light' : 'dark', false);
+  });
+
+  // 6C. Kontrol Status Layanan & Mode Pemeliharaan (Admin & Layar Pemberitahuan Operator)
+  function openAdminServiceControlCard() {
+    $('.nav-link[data-view="view-users"]').trigger('click');
+    setTimeout(function () {
+      const card = document.getElementById('card-service-status-control');
+      if (card && typeof card.scrollIntoView === 'function') {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      $('#switch-service-operator').trigger('focus');
+    }, 80);
+  }
+
+  $('#btn-banner-manage-service, #btn-dash-open-service-control').on('click', openAdminServiceControlCard);
+
+  $('#switch-service-operator').on('change', function () {
+    updateServiceSwitchBadge('#badge-state-operator', $(this).is(':checked'));
+  });
+
+  $('#switch-service-public').on('change', function () {
+    updateServiceSwitchBadge('#badge-state-public', $(this).is(':checked'));
+  });
+
+  $('#input-service-custom-msg').on('input', function () {
+    const val = String($(this).val() || '');
+    $('#service-msg-counter').text(val.length + '/400');
+  });
+
+  $('#btn-clear-service-notice').on('click', function () {
+    $('#input-service-custom-msg').val('');
+    $('#input-service-recovery').val('');
+    $('#service-msg-counter').text('0/400');
+  });
+
+  function submitAdminServiceStatusUpdate(payload, confirmHtml) {
+    const executeSave = function () {
+      const saveBtn = $('#btn-save-service-status');
+      const restoreBtn = $('#btn-restore-all-services');
+      saveBtn.prop('disabled', true);
+      restoreBtn.prop('disabled', true);
+      showLoading('Menyimpan pengaturan status layanan...');
+
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          saveBtn.prop('disabled', false);
+          restoreBtn.prop('disabled', false);
+          if (!res || !res.success) {
+            Swal.fire('Gagal Menyimpan', (res && res.message) || 'Tidak dapat memperbarui status layanan.', 'error');
+            return;
+          }
+          renderAdminServiceStatusUI(res.serviceStatus);
+          applyLoginScreenServiceNotice(res.serviceStatus);
+          Swal.fire({
+            icon: 'success',
+            title: 'Status Layanan Diperbarui',
+            text: res.message || 'Pengaturan status layanan berhasil disimpan.',
+            timer: 1900,
+            showConfirmButton: false
+          });
+        })
+        .withFailureHandler(function (err) {
+          hideLoading();
+          saveBtn.prop('disabled', false);
+          restoreBtn.prop('disabled', false);
+          handleServerError(err);
+        })
+        .updateServiceStatus(AppState.token, payload);
+    };
+
+    if (!confirmHtml) {
+      executeSave();
+      return;
+    }
+
+    Swal.fire({
+      title: 'Aktifkan Mode Pemeliharaan?',
+      html: confirmHtml,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('primary'),
+      cancelButtonColor: getSwalTone('cancel'),
+      confirmButtonText: 'Ya, Terapkan',
+      cancelButtonText: 'Batal'
+    }).then(function (result) {
+      if (result.isConfirmed) {
+        executeSave();
+      }
+    });
+  }
+
+  $('#btn-save-service-status').on('click', function () {
+    const opEnabled = $('#switch-service-operator').is(':checked');
+    const pubEnabled = $('#switch-service-public').is(':checked');
+    const customMessage = String($('#input-service-custom-msg').val() || '').trim();
+    const estimatedRecovery = String($('#input-service-recovery').val() || '').trim();
+    const payload = {
+      operatorServiceEnabled: opEnabled,
+      publicLookupEnabled: pubEnabled,
+      customMessage: customMessage,
+      estimatedRecovery: estimatedRecovery
+    };
+
+    const disabledTargets = [];
+    if (!opEnabled) disabledTargets.push('<b>Layanan Operator OPD &amp; Viewer</b> (sesi aktif akan dihentikan)');
+    if (!pubEnabled) disabledTargets.push('<b>Halaman Publik Cek Data ASN (cek-asn.html)</b>');
+
+    if (disabledTargets.length > 0) {
+      const html =
+        '<div class="text-start small">' +
+        '<p class="mb-2">Layanan berikut akan dinonaktifkan sementara:</p>' +
+        '<ul class="mb-2 ps-3"><li>' + disabledTargets.join('</li><li>') + '</li></ul>' +
+        '<p class="mb-0 text-muted">Akun <b>Administrator BKPSDM</b> tetap dapat masuk dan mengakses seluruh fitur secara normal.</p>' +
+        '</div>';
+      submitAdminServiceStatusUpdate(payload, html);
+    } else {
+      submitAdminServiceStatusUpdate(payload, '');
+    }
+  });
+
+  $('#btn-restore-all-services').on('click', function () {
+    const payload = {
+      operatorServiceEnabled: true,
+      publicLookupEnabled: true,
+      customMessage: String($('#input-service-custom-msg').val() || '').trim(),
+      estimatedRecovery: ''
+    };
+    submitAdminServiceStatusUpdate(payload, '');
+  });
+
+  $('#btn-maint-admin-login').on('click', function () {
+    switchToLoginScreen();
+    setTimeout(function () {
+      $('#login-username').trigger('focus');
+    }, 60);
+  });
+
+  $('#btn-maint-check-status').on('click', function () {
+    const btn = $(this);
+    const lbl = $('#btn-maint-check-label');
+    btn.prop('disabled', true);
+    lbl.text('Memeriksa...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        btn.prop('disabled', false);
+        if (res && res.operatorServiceEnabled !== false) {
+          lbl.text('Periksa Status Layanan');
+          switchToLoginScreen();
+          Swal.fire({
+            icon: 'success',
+            title: 'Layanan Telah Aktif',
+            text: 'Pemeliharaan telah selesai. Silakan masuk kembali menggunakan akun Anda.',
+            timer: 2200,
+            showConfirmButton: false
+          });
+          return;
+        }
+        showOperatorMaintenanceScreen(res, res && res.operatorMessage);
+        lbl.text('Masih Dalam Pemeliharaan');
+        setTimeout(function () {
+          lbl.text('Periksa Status Layanan');
+        }, 1800);
+      })
+      .withFailureHandler(function () {
+        btn.prop('disabled', false);
+        lbl.text('Periksa Status Layanan');
+      })
+      .getServiceStatus();
   });
 
   // 7. Refresh & Logout

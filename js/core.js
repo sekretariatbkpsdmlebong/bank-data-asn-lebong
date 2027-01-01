@@ -18,7 +18,8 @@ const AppState = {
   dtInstance: null,
   webAppUrl: '',
   trashCount: 0,
-  bknRules: null
+  bknRules: null,
+  serviceStatus: null
 };
 
 let ParsedImportRows = [];
@@ -63,6 +64,16 @@ function applyTheme(theme, skipChartRedraw) {
     if (labelEl) {
       labelEl.textContent = isDark ? 'Terang' : 'Gelap';
     }
+  }
+
+  const maintBtn = document.getElementById('btn-maint-toggle-theme');
+  if (maintBtn) {
+    const isDark = mode === 'dark';
+    maintBtn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    const mIcon = maintBtn.querySelector('i');
+    const mLbl = maintBtn.querySelector('.maint-theme-label');
+    if (mIcon) mIcon.className = (isDark ? 'bi bi-sun-fill' : 'bi bi-moon-stars-fill') + ' me-1';
+    if (mLbl) mLbl.textContent = isDark ? 'Terang' : 'Gelap';
   }
 
   if (!skipChartRedraw && AppState.asnList && AppState.asnList.length > 0 && typeof renderDashboard === 'function') {
@@ -132,6 +143,199 @@ const NineBoxUiHelper = {
 
 if (typeof window !== 'undefined') {
   window.NineBoxUiHelper = NineBoxUiHelper;
+}
+
+const ServiceStatusUiHelper = {
+  DEFAULT_OPERATOR_MSG:
+    'Akses layanan Operator OPD dan Viewer sedang dinonaktifkan sementara untuk pemeliharaan atau penyesuaian data kepegawaian oleh BKPSDM Kabupaten Lebong. Silakan masuk kembali setelah pemeliharaan selesai.',
+  DEFAULT_PUBLIC_MSG:
+    'Layanan mandiri Cek Data dan Proyeksi Layanan ASN sedang dinonaktifkan sementara untuk pemeliharaan basis data oleh BKPSDM Kabupaten Lebong. Silakan kunjungi halaman ini kembali beberapa saat lagi.',
+
+  normalizeServiceStatus: function (raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const customMsg = String(src.customMessage || '').trim();
+    return {
+      operatorServiceEnabled: src.operatorServiceEnabled !== false,
+      publicLookupEnabled: src.publicLookupEnabled !== false,
+      customMessage: customMsg,
+      operatorMessage: String(src.operatorMessage || customMsg || this.DEFAULT_OPERATOR_MSG).trim(),
+      publicMessage: String(src.publicMessage || customMsg || this.DEFAULT_PUBLIC_MSG).trim(),
+      estimatedRecovery: String(src.estimatedRecovery || '').trim(),
+      updatedAt: String(src.updatedAt || '').trim(),
+      updatedBy: String(src.updatedBy || '').trim()
+    };
+  },
+
+  isAnyMaintenanceActive: function (raw) {
+    const s = this.normalizeServiceStatus(raw);
+    return !s.operatorServiceEnabled || !s.publicLookupEnabled;
+  },
+
+  buildAdminBannerSummary: function (raw) {
+    const s = this.normalizeServiceStatus(raw);
+    const disabledLabels = [];
+    if (!s.operatorServiceEnabled) disabledLabels.push('Operator/Viewer: NONAKTIF');
+    if (!s.publicLookupEnabled) disabledLabels.push('Cek NIP Publik: NONAKTIF');
+    let text = 'Akun Administrator tetap memiliki akses penuh.';
+    if (s.estimatedRecovery) {
+      text += ' Estimasi aktif kembali: ' + s.estimatedRecovery + '.';
+    }
+    return {
+      isMaintenance: disabledLabels.length > 0,
+      disabledLabels: disabledLabels,
+      text: text
+    };
+  }
+};
+
+function applyLoginScreenServiceNotice(rawStatus) {
+  const s = ServiceStatusUiHelper.normalizeServiceStatus(rawStatus);
+  $('#badge-login-public-maint').toggleClass('d-none', s.publicLookupEnabled);
+
+  if (!s.operatorServiceEnabled) {
+    $('#login-maintenance-notice-text').text(
+      s.operatorMessage + ' Formulir masuk di bawah ini tetap aktif khusus bagi Administrator BKPSDM.'
+    );
+    if (s.estimatedRecovery) {
+      $('#login-maintenance-recovery-text')
+        .text('Estimasi aktif kembali: ' + s.estimatedRecovery)
+        .removeClass('d-none');
+    } else {
+      $('#login-maintenance-recovery-text').text('').addClass('d-none');
+    }
+    $('#login-maintenance-notice').removeClass('d-none');
+  } else {
+    $('#login-maintenance-notice').addClass('d-none');
+    $('#login-maintenance-recovery-text').text('').addClass('d-none');
+  }
+}
+
+function refreshPublicServiceStatusForLogin() {
+  if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (res && typeof res === 'object') {
+        applyLoginScreenServiceNotice(res);
+      }
+    })
+    .withFailureHandler(function () {})
+    .getServiceStatus();
+}
+
+function updateServiceSwitchBadge(selector, isEnabled) {
+  const el = $(selector);
+  if (!el.length) return;
+  el.text(isEnabled ? 'AKTIF' : 'NONAKTIF')
+    .removeClass('bg-success-subtle text-success border-success-subtle bg-danger-subtle text-danger border-danger-subtle')
+    .addClass(
+      isEnabled
+        ? 'bg-success-subtle text-success border-success-subtle'
+        : 'bg-danger-subtle text-danger border-danger-subtle'
+    );
+}
+
+function renderAdminServiceStatusUI(rawStatus) {
+  const s = ServiceStatusUiHelper.normalizeServiceStatus(rawStatus);
+  AppState.serviceStatus = s;
+
+  const isAdmin = Boolean(AppState.user && AppState.user.role === 'admin');
+  const summary = ServiceStatusUiHelper.buildAdminBannerSummary(s);
+
+  if (isAdmin && summary.isMaintenance) {
+    const chipsHtml = summary.disabledLabels
+      .map(lbl => '<span class="maint-chip-off"><i class="bi bi-pause-circle-fill" aria-hidden="true"></i>' + esc(lbl) + '</span>')
+      .join('');
+    $('#admin-maint-banner-chips').html(chipsHtml);
+    $('#admin-maint-banner-desc').text(summary.text);
+    $('#admin-maintenance-banner').removeClass('d-none');
+  } else {
+    $('#admin-maintenance-banner').addClass('d-none');
+  }
+
+  const dashBadge = $('#badge-dash-service-state');
+  if (dashBadge.length) {
+    dashBadge
+      .text(summary.isMaintenance ? 'Pemeliharaan' : 'Normal')
+      .removeClass('bg-success-subtle text-success border-success-subtle bg-warning-subtle text-warning-emphasis border-warning-subtle')
+      .addClass(
+        summary.isMaintenance
+          ? 'bg-warning-subtle text-warning-emphasis border-warning-subtle'
+          : 'bg-success-subtle text-success border-success-subtle'
+      );
+  }
+
+  $('#switch-service-operator').prop('checked', s.operatorServiceEnabled);
+  $('#switch-service-public').prop('checked', s.publicLookupEnabled);
+  updateServiceSwitchBadge('#badge-state-operator', s.operatorServiceEnabled);
+  updateServiceSwitchBadge('#badge-state-public', s.publicLookupEnabled);
+
+  if (rawStatus && Object.prototype.hasOwnProperty.call(rawStatus, 'customMessage')) {
+    $('#input-service-custom-msg').val(s.customMessage);
+    $('#service-msg-counter').text(s.customMessage.length + '/400');
+  }
+  $('#input-service-recovery').val(s.estimatedRecovery);
+  $('#btn-restore-all-services').toggleClass('d-none', !summary.isMaintenance);
+
+  if (s.updatedAt) {
+    const actor = s.updatedBy ? (' oleh @' + s.updatedBy) : '';
+    $('#service-status-last-updated').text('Pembaruan terakhir: ' + s.updatedAt + actor);
+  } else {
+    $('#service-status-last-updated').text('Status bawaan: seluruh layanan aktif.');
+  }
+}
+
+function showOperatorMaintenanceScreen(rawStatus, fallbackMsg) {
+  hideLoading();
+  try {
+    if (typeof Swal !== 'undefined' && Swal.isVisible && Swal.isVisible()) {
+      Swal.close();
+    }
+  } catch (e) {}
+
+  try {
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+      document.querySelectorAll('.modal.show').forEach(function (modalEl) {
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+          const inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
+        }
+        modalEl.classList.remove('show');
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+        if (bd.parentNode) bd.parentNode.removeChild(bd);
+      });
+    }
+  } catch (e) {}
+
+  $('body').removeClass('sidebar-mobile-open modal-open').css('overflow', '');
+  SafeStore.set('ASN_TOKEN', '');
+  AppState.token = null;
+  AppState.user = null;
+
+  const s = ServiceStatusUiHelper.normalizeServiceStatus(rawStatus);
+  const msg = String((rawStatus && rawStatus.operatorMessage) || fallbackMsg || s.operatorMessage).trim();
+  $('#operator-maint-message').text(msg || ServiceStatusUiHelper.DEFAULT_OPERATOR_MSG);
+
+  if (s.estimatedRecovery) {
+    $('#operator-maint-recovery').text(s.estimatedRecovery);
+    $('#operator-maint-recovery-wrap').removeClass('d-none');
+  } else {
+    $('#operator-maint-recovery').text('-');
+    $('#operator-maint-recovery-wrap').addClass('d-none');
+  }
+
+  applyLoginScreenServiceNotice(s);
+  $('#app-section').addClass('d-none');
+  $('#login-section').addClass('d-none');
+  $('#operator-maintenance-section').removeClass('d-none');
+}
+
+if (typeof window !== 'undefined') {
+  window.ServiceStatusUiHelper = ServiceStatusUiHelper;
+  window.onGasServiceDisabled = function (err, _action) {
+    showOperatorMaintenanceScreen(err && err.serviceStatus, err && err.message);
+    return true;
+  };
 }
 
 function showLoading(text = 'Memuat data...') {
@@ -319,9 +523,12 @@ function loadAllApplicationData(isSilentRestore) {
         );
       }
       AppState.eArsipCounts = res.eArsipCounts || {};
+      AppState.serviceStatus = res.serviceStatus || null;
       $('#badge-trash-count').text(AppState.trashCount);
 
       applyRoleUI();
+      renderAdminServiceStatusUI(AppState.serviceStatus);
+      $('#operator-maintenance-section').addClass('d-none');
       $('#login-section').addClass('d-none');
       $('#app-section').removeClass('d-none');
 
@@ -337,6 +544,10 @@ function loadAllApplicationData(isSilentRestore) {
     .withFailureHandler(function (err) {
       hideLoading();
       $('#view-dashboard').removeClass('is-loading-dashboard');
+      if (err && err.code === 'SERVICE_DISABLED') {
+        showOperatorMaintenanceScreen(err.serviceStatus, err.message);
+        return;
+      }
       SafeStore.set('ASN_TOKEN', '');
       if (!isSilentRestore) {
         Swal.fire('Sesi Berakhir', err.message, 'info');
@@ -350,11 +561,17 @@ function switchToLoginScreen() {
   hideLoading();
   $('body').removeClass('sidebar-mobile-open');
   $('#app-section').addClass('d-none');
+  $('#operator-maintenance-section').addClass('d-none');
   $('#login-section').removeClass('d-none');
+  refreshPublicServiceStatusForLogin();
 }
 
 function handleServerError(err) {
   hideLoading();
+  if (err && err.code === 'SERVICE_DISABLED') {
+    showOperatorMaintenanceScreen(err.serviceStatus, err.message);
+    return;
+  }
   Swal.fire('Peringatan Sistem', err.message || 'Terjadi gangguan komunikasi ke server.', 'error');
   if (String(err.message).toLowerCase().includes('sesi')) {
     SafeStore.set('ASN_TOKEN', '');

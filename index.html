@@ -90,6 +90,16 @@
           <p class="small mb-0" style="color: var(--ink-secondary);">Gunakan username dan kata sandi resmi yang terdaftar di BKPSDM.</p>
         </div>
 
+        <div id="login-maintenance-notice" class="login-maint-notice mb-3 d-none" role="status">
+          <div class="fw-bold mb-1">
+            <i class="bi bi-cone-striped me-1" aria-hidden="true"></i>Mode Pemeliharaan Layanan Operator
+          </div>
+          <div id="login-maintenance-notice-text">
+            Akses layanan Operator OPD dan Viewer sedang dalam pemeliharaan sementara. Formulir masuk di bawah ini tetap aktif khusus bagi Administrator BKPSDM.
+          </div>
+          <div id="login-maintenance-recovery-text" class="fw-semibold mt-1 d-none"></div>
+        </div>
+
         <form id="login-form">
           <div class="mb-3">
             <label for="login-username" class="form-label small fw-semibold">Username</label>
@@ -124,8 +134,64 @@
           <a href="cek-asn.html" id="btn-goto-public-lookup" class="btn btn-outline-primary w-100 py-2 fw-semibold d-inline-flex align-items-center justify-content-center gap-2" style="min-height: 44px;">
             <i class="bi bi-person-vcard" aria-hidden="true"></i>
             <span>Cek Data ASN (Publik)</span>
+            <span id="badge-login-public-maint" class="maint-status-pill py-0 px-2 d-none" style="font-size: 0.68rem;">Pemeliharaan</span>
           </a>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 1B. LAYAR PEMBERITAHUAN PEMELIHARAAN OPERATOR OPD & VIEWER            -->
+  <!-- ===================================================================== -->
+  <section id="operator-maintenance-section" class="d-none" aria-labelledby="heading-operator-maint">
+    <div class="operator-maint-card">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
+        <div class="d-flex align-items-center gap-2">
+          <img alt="Logo Kabupaten Lebong" width="38" height="44" class="app-dynamic-logo d-none" style="object-fit: contain;">
+          <span class="d-inline-flex align-items-center justify-content-center rounded-2 app-fallback-icon" style="width: 38px; height: 38px; background-color: var(--accent-soft); color: var(--accent-primary); flex-shrink: 0;">
+            <i class="bi bi-building-check fs-5" aria-hidden="true"></i>
+          </span>
+          <div>
+            <div class="fw-bold small">BKPSDM Kabupaten Lebong</div>
+            <div class="text-muted" style="font-size: 0.76rem;">Sistem Informasi Bank Data ASN</div>
+          </div>
+        </div>
+        <button type="button" id="btn-maint-toggle-theme" class="btn btn-outline-secondary btn-sm maint-min-tap px-3" aria-pressed="false" aria-label="Ganti tema terang atau gelap">
+          <i class="bi bi-moon-stars-fill me-1" aria-hidden="true"></i>
+          <span class="maint-theme-label small fw-semibold">Gelap</span>
+        </button>
+      </div>
+
+      <div class="mb-2">
+        <span class="maint-status-pill">
+          <i class="bi bi-cone-striped me-1" aria-hidden="true"></i>Mode Pemeliharaan Sementara
+        </span>
+      </div>
+
+      <h2 id="heading-operator-maint" class="h5 fw-bold mb-2">
+        Layanan Operator &amp; Viewer Sedang Dalam Pemeliharaan
+      </h2>
+      <p id="operator-maint-message" class="mb-3" style="line-height: 1.6; white-space: pre-line; color: var(--ink-secondary);">
+        Akses layanan Operator OPD dan Viewer sedang dinonaktifkan sementara untuk pemeliharaan atau penyesuaian data kepegawaian oleh BKPSDM Kabupaten Lebong. Silakan masuk kembali setelah pemeliharaan selesai.
+      </p>
+
+      <div id="operator-maint-recovery-wrap" class="maint-recovery-box mb-3 d-none">
+        <div class="maint-recovery-label">
+          <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Estimasi Layanan Aktif Kembali
+        </div>
+        <div id="operator-maint-recovery" class="maint-recovery-value">-</div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 pt-1">
+        <button type="button" id="btn-maint-check-status" class="btn btn-primary fw-semibold maint-min-tap px-3">
+          <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+          <span id="btn-maint-check-label">Periksa Status Layanan</span>
+        </button>
+        <button type="button" id="btn-maint-admin-login" class="btn btn-outline-secondary fw-semibold maint-min-tap px-3">
+          <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+          <span>Login Administrator BKPSDM</span>
+        </button>
       </div>
     </div>
   </section>
@@ -257,6 +323,26 @@
         </header>
 
         <main id="app-content" class="app-main-content" tabindex="-1">
+          <!-- Banner Indikator Global Mode Pemeliharaan (Khusus Admin BKPSDM) -->
+          <div id="admin-maintenance-banner" class="admin-maintenance-banner admin-only d-none mb-3" role="status" aria-live="polite">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+              <div class="d-flex align-items-start gap-2">
+                <i class="bi bi-cone-striped fs-5 flex-shrink-0 mt-1" aria-hidden="true"></i>
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-bold small text-uppercase" style="letter-spacing: 0.03em;">Mode Pemeliharaan Aktif</span>
+                    <span id="admin-maint-banner-chips" class="d-inline-flex flex-wrap gap-1"></span>
+                  </div>
+                  <div id="admin-maint-banner-desc" class="small mt-1">
+                    Sebagian layanan non-Admin sedang dinonaktifkan sementara. Akun Administrator tetap memiliki akses penuh.
+                  </div>
+                </div>
+              </div>
+              <button type="button" id="btn-banner-manage-service" class="btn btn-warning btn-sm fw-bold text-dark maint-min-tap px-3">
+                <i class="bi bi-sliders2 me-1" aria-hidden="true"></i> Kelola Status Layanan
+              </button>
+            </div>
+          </div>
 
           <!-- ===================================================================== -->
 <!-- VIEWS_APP.HTML — 5 TAMPILAN UTAMA SPA BANK DATA ASN                   -->
@@ -592,9 +678,15 @@
                     </div>
                   </div>
                 </div>
-                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3" id="btn-open-opd-mapping">
-                  <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Lihat Pemetaan OPD
-                </button>
+                <div class="d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3" id="btn-dash-open-service-control">
+                    <i class="bi bi-cone-striped me-1" aria-hidden="true"></i> Kontrol Layanan
+                    <span id="badge-dash-service-state" class="badge bg-success-subtle text-success border border-success-subtle ms-1">Normal</span>
+                  </button>
+                  <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3" id="btn-open-opd-mapping">
+                    <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Lihat Pemetaan OPD
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -976,6 +1068,8 @@
                   <option value="KATEGORI_MASTER">KATEGORI_MASTER (Kartu Kustom)</option>
                   <option value="PENGGUNA">PENGGUNA (Manajemen Akun)</option>
                   <option value="PASSWORD">PASSWORD (Reset / Ubah Sandi)</option>
+                  <option value="CONFIG_LAYANAN">CONFIG_LAYANAN (Mode Pemeliharaan)</option>
+                  <option value="LOGIN_DIBATASI">LOGIN_DIBATASI (Blokir Pemeliharaan)</option>
                 </select>
               </div>
               <div class="col-md-3 text-md-end text-muted small">
@@ -1008,6 +1102,98 @@
       </div>
 
       <div id="view-users" class="app-view d-none">
+        <!-- Kartu Kontrol Status Layanan & Mode Pemeliharaan (Khusus Admin BKPSDM) -->
+        <div class="card content-card p-3 p-md-4 mb-3 admin-only" id="card-service-status-control">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <h2 class="h5 fw-bold mb-1">
+                <i class="bi bi-sliders2 me-2" style="color: var(--accent-primary);" aria-hidden="true"></i>Kontrol Status Layanan &amp; Mode Pemeliharaan
+              </h2>
+              <small class="text-muted">
+                Nonaktifkan sementara akses Operator OPD/Viewer atau halaman Cek NIP Publik selama rekonsiliasi data. Akun Administrator selalu bebas akses (anti-lockout).
+              </small>
+            </div>
+            <button type="button" class="btn btn-success btn-sm fw-semibold maint-min-tap px-3 d-none" id="btn-restore-all-services">
+              <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Aktifkan Semua Layanan
+            </button>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <div class="col-lg-6">
+              <div class="service-switch-tile d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <label class="fw-bold small mb-0" for="switch-service-operator" style="cursor: pointer;">
+                      Layanan Operator OPD &amp; Viewer
+                    </label>
+                    <span id="badge-state-operator" class="badge bg-success-subtle text-success border border-success-subtle">AKTIF</span>
+                  </div>
+                  <div class="text-muted" style="font-size: 0.78rem; line-height: 1.45;">
+                    Saat dinonaktifkan, login baru ditolak dan sesi aktif Operator OPD maupun Viewer dihentikan bersih ke layar pemberitahuan.
+                  </div>
+                </div>
+                <div class="form-check form-switch m-0 pt-1">
+                  <input class="form-check-input service-switch-input" type="checkbox" role="switch" id="switch-service-operator" checked>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-lg-6">
+              <div class="service-switch-tile d-flex align-items-start justify-content-between gap-3">
+                <div>
+                  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                    <label class="fw-bold small mb-0" for="switch-service-public" style="cursor: pointer;">
+                      Halaman Publik Cek Data ASN (cek-asn.html)
+                    </label>
+                    <span id="badge-state-public" class="badge bg-success-subtle text-success border border-success-subtle">AKTIF</span>
+                  </div>
+                  <div class="text-muted" style="font-size: 0.78rem; line-height: 1.45;">
+                    Saat dinonaktifkan, halaman publik menampilkan layar pemeliharaan resmi dan pencarian NIP diblokir sebelum membaca Data_ASN.
+                  </div>
+                </div>
+                <div class="form-check form-switch m-0 pt-1">
+                  <input class="form-check-input service-switch-input" type="checkbox" role="switch" id="switch-service-public" checked>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row g-3 align-items-start">
+            <div class="col-lg-8">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label for="input-service-custom-msg" class="form-label small fw-semibold mb-0">
+                  Pesan Pemberitahuan Kustom <span class="text-muted fw-normal">(Opsional)</span>
+                </label>
+                <span id="service-msg-counter" class="text-muted font-monospace" style="font-size: 0.74rem;">0/400</span>
+              </div>
+              <textarea id="input-service-custom-msg" class="form-control form-control-sm" rows="2" maxlength="400"
+                placeholder="Kosongkan untuk menggunakan pesan pemeliharaan resmi bawaan BKPSDM Kabupaten Lebong."></textarea>
+            </div>
+            <div class="col-lg-4">
+              <label for="input-service-recovery" class="form-label small fw-semibold mb-1">
+                Estimasi Aktif Kembali <span class="text-muted fw-normal">(Opsional)</span>
+              </label>
+              <input type="text" id="input-service-recovery" class="form-control form-control-sm" maxlength="120"
+                placeholder="Contoh: Senin, 5 Januari 2027 pukul 13.00 WIB">
+              <div class="form-text" style="font-size: 0.73rem;">Hanya ditampilkan kepada pengguna bila kolom ini diisi.</div>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top">
+            <div id="service-status-last-updated" class="text-muted small">
+              Status bawaan: seluruh layanan aktif.
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold maint-min-tap px-3" id="btn-clear-service-notice">
+                Bersihkan Pesan
+              </button>
+              <button type="button" class="btn btn-primary btn-sm fw-semibold maint-min-tap px-4" id="btn-save-service-status">
+                <i class="bi bi-save me-1" aria-hidden="true"></i> Simpan Status Layanan
+              </button>
+            </div>
+          </div>
+        </div>
+
         <div class="card content-card p-3 p-md-4">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
