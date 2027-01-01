@@ -97,6 +97,43 @@ function esc(str) {
     .replace(/'/g, '&#39;');
 }
 
+const NineBoxUiHelper = {
+  canRoleAccessNineBox: function (explicitRole) {
+    if (explicitRole !== undefined && explicitRole !== null) {
+      return String(explicitRole).trim().toLowerCase() !== 'operator_opd';
+    }
+    if (!AppState.user) return true;
+    return String(AppState.user.role || '').trim().toLowerCase() !== 'operator_opd';
+  },
+
+  canRoleEditNineBox: function (explicitRole) {
+    const r = explicitRole !== undefined && explicitRole !== null
+      ? String(explicitRole).trim().toLowerCase()
+      : String((AppState.user && AppState.user.role) || '').trim().toLowerCase();
+    return r === 'admin';
+  },
+
+  matchesBoxFilter: function (item, filterVal) {
+    const fv = String(filterVal || '').trim();
+    if (!fv) return true;
+    const raw = String((item && item.tipe_box) || '').trim();
+    if (fv === '__UNMAPPED__') return raw === '' || raw === '-';
+    return raw.indexOf(fv) !== -1;
+  },
+
+  formatBoxBadgeHtml: function (rawVal) {
+    const s = String(rawVal || '').trim();
+    if (!s || s === '-') {
+      return '<span class="badge badge-box-unmapped rounded-pill">Belum Dipetakan</span>';
+    }
+    return '<span class="badge badge-box rounded-pill">' + esc(s) + '</span>';
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.NineBoxUiHelper = NineBoxUiHelper;
+}
+
 function showLoading(text = 'Memuat data...') {
   $('#loading-text').text(text);
   $('#loading-overlay').css('display', 'flex');
@@ -365,7 +402,13 @@ function applyRoleUI() {
   }
 
   // Pisahkan tampilan Dashboard Operasional (Operator OPD) vs Eksekutif (Admin/User)
+  $('.hide-for-operator-opd').toggleClass('d-none', isOperatorOpd);
+  $('#col-chart-eselon').toggleClass('col-lg-12', isOperatorOpd).toggleClass('col-lg-6', !isOperatorOpd);
+  $('#col-kpi-pensiun')
+    .toggleClass('col-12 col-xl-4', isOperatorOpd)
+    .toggleClass('col-6 col-xl-2', !isOperatorOpd);
   if (isOperatorOpd) {
+    $('#filter-box').val('');
     $('#dash-operator-workspace').removeClass('d-none');
     $('#dash-executive-workspace').addClass('d-none');
     $('#btn-toggle-op-analytics')
@@ -718,7 +761,8 @@ function updateRealtimeMkgDisplay() {
       }
     }
 
-    if (cf.predikat_kinerja && cf.tingkat_potensial) {
+    const canEditBox = NineBoxUiHelper.canRoleEditNineBox();
+    if (canEditBox && cf.predikat_kinerja && cf.tingkat_potensial) {
       const nb = BknRulesEngine.evaluateNineBox(cf.predikat_kinerja, cf.tingkat_potensial, $('#asn-box').val());
       if (nb.valid) {
         const boxSelect = $('#asn-box');

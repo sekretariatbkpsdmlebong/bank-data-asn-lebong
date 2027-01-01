@@ -2275,3 +2275,18 @@
     justify-content: flex-end;
   }
 }
+
+/* Badge Netral Belum Dipetakan pada Box Talenta (WCAG AA Terang & Gelap) */
+.badge-box-unmapped {
+  background-color: #eef3f1;
+  color: #364d46;
+  border: 1px solid rgba(15, 36, 31, 0.22);
+  font-weight: 600;
+}
+
+[data-bs-theme="dark"] .badge-box-unmapped,
+.dark .badge-box-unmapped {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #cbd8d3;
+  border-color: rgba(255, 255, 255, 0.22);
+}

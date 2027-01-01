@@ -539,7 +539,7 @@
           </div>
 
           <!-- 3. Pemantauan BUP -->
-          <div class="col-6 col-xl-2">
+          <div class="col-6 col-xl-2" id="col-kpi-pensiun">
             <div class="kpi-monitor-card kpi-interactive h-100 d-flex flex-column justify-content-between" role="button" tabindex="0" data-kpi-action="pensiun" title="Gulir ke daftar ASN mendekati Batas Usia Pensiun">
               <div class="d-flex align-items-start justify-content-between gap-2">
                 <div class="kpi-label">Mendekati BUP</div>
@@ -555,7 +555,7 @@
           </div>
 
           <!-- 4. Pemantauan 9-Box Talenta -->
-          <div class="col-6 col-xl-2">
+          <div class="col-6 col-xl-2 hide-for-operator-opd" id="col-kpi-box">
             <div class="kpi-monitor-card kpi-interactive h-100 d-flex flex-column justify-content-between" role="button" tabindex="0" data-kpi-action="box" title="Gulir ke Matriks Pemetaan Box Talenta (9-Box)">
               <div class="d-flex align-items-start justify-content-between gap-2">
                 <div class="kpi-label">Box Talenta</div>
@@ -679,7 +679,7 @@
 
         <!-- Grafik Baris 3: Eselon Jabatan & Pemetaan Box Talenta -->
         <div class="row g-3 mb-3">
-          <div class="col-lg-6">
+          <div class="col-lg-6" id="col-chart-eselon">
             <div class="card content-card p-3 h-100">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <h3 class="h6 fw-bold mb-0"><i class="bi bi-diagram-3 me-1" style="color: var(--accent-primary);" aria-hidden="true"></i> Proporsi Eselon &amp; Jenis Jabatan</h3>
@@ -688,7 +688,7 @@
               <div id="chart-eselon" class="svg-chart-host"></div>
             </div>
           </div>
-          <div class="col-lg-6">
+          <div class="col-lg-6 hide-for-operator-opd" id="col-chart-box">
             <div class="card content-card p-3 h-100">
               <div class="d-flex justify-content-between align-items-center mb-3">
                 <h3 class="h6 fw-bold mb-0"><i class="bi bi-grid-3x3-gap me-1" style="color: var(--ink-secondary);" aria-hidden="true"></i> Matriks Pemetaan Box Talenta (9-Box)</h3>
@@ -813,7 +813,7 @@
                   <option value="">Semua Golongan</option>
                 </select>
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2 hide-for-operator-opd" id="wrap-filter-box">
                 <label for="filter-box" class="form-label small fw-semibold mb-1">Box Talenta</label>
                 <select id="filter-box" class="form-select form-select-sm">
                   <option value="">Semua Box Talenta</option>
@@ -1083,18 +1083,18 @@
                 <label for="asn-opd" class="form-label small fw-semibold">OPD / Unit Kerja <span class="text-danger">*</span></label>
                 <select id="asn-opd" class="form-select" required></select>
               </div>
-              <div class="col-md-4">
+              <div class="col-md-4" id="col-asn-golongan">
                 <label for="asn-golongan" class="form-label small fw-semibold">Pangkat / Golongan <span
                     class="text-danger">*</span></label>
                 <select id="asn-golongan" class="form-select" required></select>
               </div>
-              <div class="col-md-4">
+              <div class="col-md-4" id="col-asn-eselon">
                 <label for="asn-eselon" class="form-label small fw-semibold">Eselon <span class="text-danger">*</span></label>
                 <select id="asn-eselon" class="form-select" required></select>
               </div>
-              <div class="col-md-4">
-                <label for="asn-box" class="form-label small fw-semibold">Box Talenta (9-Box Matrix) <span class="text-danger">*</span></label>
-                <select id="asn-box" class="form-select" required></select>
+              <div class="col-md-4 admin-only" id="wrap-asn-box">
+                <label for="asn-box" class="form-label small fw-semibold">Box Talenta (9-Box Matrix) <span class="text-muted fw-normal">(Opsional)</span></label>
+                <select id="asn-box" class="form-select"></select>
               </div>
               <div class="col-md-6">
                 <label for="asn-pendidikan" class="form-label small fw-semibold">Pendidikan / Ijazah Terakhir</label>
@@ -1140,12 +1140,12 @@
               <div class="col-12">
                 <details class="bkn-tech-details">
                   <summary class="bkn-tech-summary">
-                    <span><i class="bi bi-clipboard2-data text-primary me-1" aria-hidden="true"></i>Parameter Presisi SK (KGB, KP, Fungsional) &amp; Penilaian 9-Box</span>
+                    <span><i class="bi bi-clipboard2-data text-primary me-1" aria-hidden="true"></i>Parameter Presisi SK (KGB, KP, Fungsional)<span class="admin-only"> &amp; Penilaian 9-Box</span></span>
                     <span class="small text-muted">Opsional (kosongkan untuk fallback otomatis)</span>
                   </summary>
                   <div class="bkn-tech-body pt-3">
                     <div class="row g-3">
-                      <div class="col-md-3">
+                      <div class="col-md-3" id="col-asn-predikat">
                         <label for="asn-predikat-kinerja" class="form-label small fw-semibold">Predikat SKP Terakhir</label>
                         <select id="asn-predikat-kinerja" class="form-select form-select-sm">
                           <option value="">-- Belum Diisi --</option>
@@ -1156,7 +1156,7 @@
                           <option value="Sangat Kurang">Sangat Kurang (Di Bawah Ekspektasi)</option>
                         </select>
                       </div>
-                      <div class="col-md-3">
+                      <div class="col-md-3 admin-only" id="wrap-asn-tingkat-potensial">
                         <label for="asn-tingkat-potensial" class="form-label small fw-semibold">Tingkat Potensial (Komite)</label>
                         <select id="asn-tingkat-potensial" class="form-select form-select-sm">
                           <option value="">-- Belum Diisi --</option>
@@ -1165,7 +1165,7 @@
                           <option value="Rendah">Rendah</option>
                         </select>
                       </div>
-                      <div class="col-md-3">
+                      <div class="col-md-3" id="col-asn-kinerja-2thn">
                         <label for="asn-kinerja-2thn" class="form-label small fw-semibold">Evaluasi SKP 2 Tahun</label>
                         <select id="asn-kinerja-2thn" class="form-select form-select-sm">
                           <option value="">-- Standar --</option>
@@ -1174,7 +1174,7 @@
                           <option value="Belum Memenuhi">Belum Memenuhi</option>
                         </select>
                       </div>
-                      <div class="col-md-3">
+                      <div class="col-md-3" id="col-asn-status-disiplin">
                         <label for="asn-status-disiplin" class="form-label small fw-semibold">Catatan Disiplin</label>
                         <select id="asn-status-disiplin" class="form-select form-select-sm">
                           <option value="">Bebas Hukuman</option>
@@ -1185,7 +1185,7 @@
                           <option value="Penundaan KGB">Penundaan KGB</option>
                         </select>
                       </div>
-                      <div class="col-12">
+                      <div class="col-12 admin-only" id="wrap-asn-ninebox-rec">
                         <div id="asn-ninebox-recommendation" class="alert alert-info py-2 px-3 small mb-0 d-none"></div>
                       </div>
 
@@ -1954,8 +1954,8 @@
                     <tr>
                       <td class="bg-light fw-bold text-secondary">Pendidikan Terakhir</td>
                       <td id="dash-modal-pendidikan">-</td>
-                      <td class="bg-light fw-bold text-secondary">Kotak Talenta (9-Box)</td>
-                      <td id="dash-modal-box">-</td>
+                      <td class="bg-light fw-bold text-secondary hide-for-operator-opd" id="dash-modal-lbl-box">Kotak Talenta (9-Box)</td>
+                      <td id="dash-modal-box" class="hide-for-operator-opd">-</td>
                     </tr>
                     <tr>
                       <td class="bg-light fw-bold text-secondary">Tanggal Lahir / Usia</td>
@@ -1975,7 +1975,7 @@
                       <td class="bg-light fw-bold text-secondary">Proyeksi Pensiun BUP</td>
                       <td id="dash-modal-proyeksi-pensiun" class="fw-semibold">-</td>
                     </tr>
-                    <tr>
+                    <tr id="dash-modal-row-rekomendasi-box" class="hide-for-operator-opd">
                       <td class="bg-light fw-bold text-secondary">Rekomendasi Talenta 9-Box</td>
                       <td colspan="3" id="dash-modal-rekomendasi-box" class="small">-</td>
                     </tr>

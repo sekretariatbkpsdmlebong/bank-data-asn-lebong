@@ -1743,6 +1743,9 @@ $(document).ready(function () {
     let advCount = 0;
 
     filterDefs.forEach(def => {
+      if (def.id === '#filter-box' && typeof NineBoxUiHelper !== 'undefined' && !NineBoxUiHelper.canRoleAccessNineBox()) {
+        return;
+      }
       const el = document.querySelector(def.id);
       if (!el) return;
       const val = el.value;
@@ -1970,6 +1973,8 @@ $(document).ready(function () {
       if (k) customPayload[k] = $(this).val() || '';
     });
 
+    const isAdminSubmit = typeof NineBoxUiHelper !== 'undefined' && NineBoxUiHelper.canRoleEditNineBox();
+
     // Sertakan parameter teknis regulasi BKN & penilaian 9-Box
     customPayload.tmt_pangkat_terakhir = ($('#asn-tmt-pangkat').val() || '').trim();
     customPayload.tmt_jabatan_terakhir = ($('#asn-tmt-jabatan').val() || '').trim();
@@ -1981,11 +1986,14 @@ $(document).ready(function () {
     customPayload.angka_kredit_kumulatif = ($('#asn-ak-kumulatif').val() || '').trim();
     customPayload.predikat_kinerja = ($('#asn-predikat-kinerja').val() || '').trim();
     customPayload.kinerja_2thn_status = ($('#asn-kinerja-2thn').val() || '').trim();
-    customPayload.tingkat_potensial = ($('#asn-tingkat-potensial').val() || '').trim();
+    if (isAdminSubmit) {
+      customPayload.tingkat_potensial = ($('#asn-tingkat-potensial').val() || '').trim();
+    }
     customPayload.status_disiplin = ($('#asn-status-disiplin').val() || '').trim();
     customPayload.gaji_pokok_terakhir = ($('#asn-gaji-pokok').val() || '').trim();
 
     if (
+      isAdminSubmit &&
       typeof BknRulesEngine !== 'undefined' &&
       customPayload.predikat_kinerja &&
       customPayload.tingkat_potensial
@@ -2008,7 +2016,7 @@ $(document).ready(function () {
       opd: $('#asn-opd').val(),
       pangkat_golongan: $('#asn-golongan').val(),
       eselon: $('#asn-eselon').val(),
-      tipe_box: $('#asn-box').val(),
+      tipe_box: isAdminSubmit ? ($('#asn-box').val() || '') : '',
       pendidikan: $('#asn-pendidikan').val() || '',
       status_pegawai: $('#asn-status-pegawai').val() || '',
       tgl_sk_cpns: $('#asn-tgl-cpns').val() || '',

@@ -33,7 +33,7 @@ $.fn.dataTable.ext.search.push(function (settings, data, dataIndex, rowData) {
   }
   if (fPend && String(item.pendidikan || '') !== fPend) return false;
   if (fStatus && String(item.status_pegawai || 'PNS').indexOf(fStatus) === -1) return false;
-  if (fBox && String(item.tipe_box || '').indexOf(fBox) === -1) return false;
+  if (fBox && NineBoxUiHelper.canRoleAccessNineBox() && !NineBoxUiHelper.matchesBoxFilter(item, fBox)) return false;
 
   const fGender = $('#filter-gender').val();
   if (fGender) {
@@ -100,6 +100,15 @@ function populateFilterDropdowns() {
     $('#filter-eselon').val(curEse);
   }
   fillSelect('#filter-box', 'Semua Box Talenta', AppState.master.tipe_box, 'tipe_box');
+  if (NineBoxUiHelper.canRoleAccessNineBox()) {
+    const curBox = $('#filter-box').val();
+    if ($('#filter-box option[value="__UNMAPPED__"]').length === 0) {
+      $('#filter-box option:first').after('<option value="__UNMAPPED__">Belum Dipetakan (Kosong)</option>');
+      $('#filter-box').val(curBox);
+    }
+  } else {
+    $('#filter-box').val('');
+  }
   fillSelect('#filter-pendidikan', 'Semua Pendidikan', AppState.master.pendidikan, 'pendidikan');
   fillSelect('#filter-status', 'Semua Status Pegawai', AppState.master.status_pegawai, 'status_pegawai');
   if (typeof window.renderActiveFilterChips === 'function') {
@@ -162,6 +171,18 @@ function populateFormDropdowns(existingItem = null) {
     $(selector).html(html);
   };
 
+  const setupOptionalField = (selector, emptyLabel, optionsList, selectedVal) => {
+    const list = [...(optionsList || [])];
+    if (selectedVal && !list.includes(selectedVal)) list.unshift(selectedVal);
+    let html = `<option value="" ${!selectedVal ? 'selected' : ''}>${esc(emptyLabel)}</option>`;
+    list.forEach(v => {
+      const isSel = selectedVal === v ? 'selected' : '';
+      html += `<option value="${esc(v)}" ${isSel}>${esc(v)}</option>`;
+    });
+    $(selector).html(html);
+  };
+
+  const isAdminRole = NineBoxUiHelper.canRoleEditNineBox();
   const isOperatorOpd = AppState.user && AppState.user.role === 'operator_opd';
   const opdScopeList = isOperatorOpd ? parseOpdAccessList(AppState.user.opd_list || AppState.user.opd_akses) : [];
   const isSingleOpd = isOperatorOpd && opdScopeList.length === 1;
@@ -170,18 +191,27 @@ function populateFormDropdowns(existingItem = null) {
   const canonicalBoxes = (typeof BknRulesEngine !== 'undefined' && BknRulesEngine.RULES && BknRulesEngine.RULES.nineBox)
     ? [9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => BknRulesEngine.RULES.nineBox.boxes[String(n)].canonicalLabel)
     : (AppState.master.tipe_box || []);
-  const selectedBoxVal = existingItem && existingItem.tipe_box
+  const selectedBoxVal = isAdminRole && existingItem && existingItem.tipe_box
     ? ((typeof BknRulesEngine !== 'undefined' && BknRulesEngine.migrateLegacyTipeBoxLabel)
         ? BknRulesEngine.migrateLegacyTipeBoxLabel(existingItem.tipe_box)
         : existingItem.tipe_box)
-    : null;
+    : '';
   setupField('#asn-opd', opdOptions, selectedOpdVal);
   $('#asn-opd').prop('disabled', isSingleOpd);
   setupField('#asn-golongan', AppState.master.pangkat_golongan, existingItem ? existingItem.pangkat_golongan : null);
   setupField('#asn-eselon', AppState.master.eselon, existingItem ? existingItem.eselon : null);
-  setupField('#asn-box', canonicalBoxes, selectedBoxVal);
+  setupOptionalField('#asn-box', '-- Belum Dipetakan (Opsional) --', canonicalBoxes, selectedBoxVal);
   setupField('#asn-pendidikan', AppState.master.pendidikan, existingItem ? existingItem.pendidikan : null);
   setupField('#asn-status-pegawai', AppState.master.status_pegawai, existingItem ? existingItem.status_pegawai : null);
+
+  // Atur visibilitas & keseimbangan grid form #modalAsn antara Admin dan Operator OPD
+  $('#wrap-asn-box, #wrap-asn-tingkat-potensial, #wrap-asn-ninebox-rec').toggleClass('d-none', !isAdminRole);
+  $('#col-asn-golongan, #col-asn-eselon')
+    .toggleClass('col-md-4', isAdminRole)
+    .toggleClass('col-md-6', !isAdminRole);
+  $('#col-asn-predikat, #col-asn-kinerja-2thn, #col-asn-status-disiplin')
+    .toggleClass('col-md-3', isAdminRole)
+    .toggleClass('col-md-4', !isAdminRole);
 
   // Isi parameter teknis BKN & Penilaian 9-Box pada form modal ASN
   const exCf = (existingItem && existingItem.custom_fields) || {};
@@ -195,7 +225,7 @@ function populateFormDropdowns(existingItem = null) {
   $('#asn-ak-kumulatif').val(exCf.angka_kredit_kumulatif !== undefined ? exCf.angka_kredit_kumulatif : '');
   $('#asn-predikat-kinerja').val(exCf.predikat_kinerja || '');
   $('#asn-kinerja-2thn').val(exCf.kinerja_2thn_status || '');
-  $('#asn-tingkat-potensial').val(exCf.tingkat_potensial || '');
+  $('#asn-tingkat-potensial').val(isAdminRole ? (exCf.tingkat_potensial || '') : '');
   $('#asn-status-disiplin').val(exCf.status_disiplin || '');
   $('#asn-gaji-pokok').val(exCf.gaji_pokok_terakhir || '');
 
@@ -284,6 +314,8 @@ function renderAsnTable() {
   const techSetTbl = (typeof SYSTEM_TECHNICAL_ASN_KEYS !== 'undefined' ? SYSTEM_TECHNICAL_ASN_KEYS : []);
   const customCats = (AppState.master._categories || []).filter(c => !c.isCore && !techSetTbl.includes(c.key));
 
+  const showBoxCol = NineBoxUiHelper.canRoleAccessNineBox();
+
   let theadHtml = `
     <tr>
       ${isEditor ? '<th width="2%" class="text-center admin-col"><input type="checkbox" id="cb-select-all-asn" aria-label="Pilih semua data ASN di halaman ini" title="Pilih Semua"></th>' : ''}
@@ -297,7 +329,7 @@ function renderAsnTable() {
       <th>Pendidikan</th>
       <th>Status</th>
       <th>Tgl SK CPNS / PNS</th>
-      <th>Box Talenta</th>
+      ${showBoxCol ? '<th>Box Talenta</th>' : ''}
   `;
 
   customCats.forEach(cat => {
@@ -409,15 +441,18 @@ function renderAsnTable() {
         const sk2 = item.tgl_sk_pns ? `<div><span class="text-muted small">${lbl2}</span> ${esc(item.tgl_sk_pns)}</div>` : '';
         return (sk1 || sk2) ? `<div class="small lh-sm">${sk1}${sk2}</div>` : '<span class="text-muted">-</span>';
       }
-    },
-    {
-      data: 'tipe_box',
-      render: function (val, type) {
-        if (type !== 'display') return String(val || '');
-        return `<span class="badge badge-box rounded-pill">${esc(val)}</span>`;
-      }
     }
   );
+
+  if (showBoxCol) {
+    dtColumns.push({
+      data: 'tipe_box',
+      render: function (val, type) {
+        if (type !== 'display') return String(val || '').trim() || 'Belum Dipetakan';
+        return NineBoxUiHelper.formatBoxBadgeHtml(val);
+      }
+    });
+  }
 
   customCats.forEach(cat => {
     dtColumns.push({
@@ -520,7 +555,9 @@ function getActiveFilterSummaryText() {
   if (fEse) parts.push('Eselon: ' + fEse);
   if (fPend) parts.push('Pendidikan: ' + fPend);
   if (fStatus) parts.push('Status: ' + fStatus);
-  if (fBox) parts.push('Box Talenta: ' + fBox);
+  if (fBox && NineBoxUiHelper.canRoleAccessNineBox()) {
+    parts.push('Box Talenta: ' + (fBox === '__UNMAPPED__' ? 'Belum Dipetakan' : fBox));
+  }
   const fGender = $('#filter-gender').val();
   if (fGender) parts.push('Jenis Kelamin: ' + fGender);
   const fMkg = $('#filter-mkg').val();
@@ -540,7 +577,9 @@ function exportFilteredToExcel() {
   // Deteksi kategori kustom (non-core)
   const customCats = (AppState.master && AppState.master._categories || []).filter(c => !c.isCore);
 
-  const baseHeaders = ['No', 'NIP', 'Jenis Kelamin', 'Nama Pegawai', 'Jabatan', 'Pangkat / Golongan', 'Masa Kerja (MKG)', 'Eselon', 'OPD / Unit Kerja', 'Pendidikan Terakhir', 'Status Kepegawaian', 'Tanggal SK CPNS', 'Tanggal SK PNS', 'Box Talenta'];
+  const showBoxExport = NineBoxUiHelper.canRoleAccessNineBox();
+  const baseHeaders = ['No', 'NIP', 'Jenis Kelamin', 'Nama Pegawai', 'Jabatan', 'Pangkat / Golongan', 'Masa Kerja (MKG)', 'Eselon', 'OPD / Unit Kerja', 'Pendidikan Terakhir', 'Status Kepegawaian', 'Tanggal SK CPNS', 'Tanggal SK PNS'];
+  if (showBoxExport) baseHeaders.push('Box Talenta');
   const customHeaders = customCats.map(c => c.title);
   const headerRow = baseHeaders.concat(customHeaders);
 
@@ -568,9 +607,9 @@ function exportFilteredToExcel() {
       item.pendidikan || '-',
       item.status_pegawai || 'PNS',
       item.tgl_sk_cpns || '-',
-      item.tgl_sk_pns || '-',
-      item.tipe_box
+      item.tgl_sk_pns || '-'
     ];
+    if (showBoxExport) rowData.push(item.tipe_box || 'Belum Dipetakan');
     customCats.forEach(c => {
       const val = (item.custom_fields && item.custom_fields[c.key]) ? item.custom_fields[c.key] : '-';
       rowData.push(val);
@@ -657,6 +696,7 @@ function exportFilteredToPdf() {
 
     // Deteksi kategori kustom (non-core)
     const customCats = (AppState.master && AppState.master._categories || []).filter(c => !c.isCore);
+    const showBoxPdf = NineBoxUiHelper.canRoleAccessNineBox();
 
     const bodyData = rows.map((item, idx) => {
       const st = String(item.status_pegawai || 'PNS').toUpperCase();
@@ -679,9 +719,9 @@ function exportFilteredToPdf() {
         item.opd,
         item.pendidikan || '-',
         item.status_pegawai || 'PNS',
-        sks.length ? sks.join('\n') : '-',
-        item.tipe_box
+        sks.length ? sks.join('\n') : '-'
       ];
+      if (showBoxPdf) row.push(item.tipe_box || 'Belum Dipetakan');
       customCats.forEach(c => {
         const val = (item.custom_fields && item.custom_fields[c.key]) ? item.custom_fields[c.key] : '-';
         row.push(val);
@@ -689,7 +729,8 @@ function exportFilteredToPdf() {
       return row;
     });
 
-    const headRow = ['No', 'NIP', 'L/P', 'Nama Pegawai', 'Jabatan', 'Pangkat/Gol', 'OPD / Unit Kerja', 'Pendidikan', 'Status', 'Riwayat SK', 'Box'];
+    const headRow = ['No', 'NIP', 'L/P', 'Nama Pegawai', 'Jabatan', 'Pangkat/Gol', 'OPD / Unit Kerja', 'Pendidikan', 'Status', 'Riwayat SK'];
+    if (showBoxPdf) headRow.push('Box');
     customCats.forEach(c => headRow.push(c.title));
 
     const numCols = headRow.length;
@@ -966,10 +1007,12 @@ async function generateAsnResumePdf(item) {
         { content: 'Organisasi Perangkat Daerah (OPD)', styles: { fontStyle: 'bold' } },
         { content: item.opd || '-', colSpan: 3 }
       ],
-      [
-        { content: 'Posisi Box Talenta (9-Box Matrix)', styles: { fontStyle: 'bold' } },
-        { content: item.tipe_box || '-', colSpan: 3 }
-      ],
+      ...(NineBoxUiHelper.canRoleAccessNineBox()
+        ? [[
+            { content: 'Posisi Box Talenta (9-Box Matrix)', styles: { fontStyle: 'bold' } },
+            { content: item.tipe_box || 'Belum Dipetakan', colSpan: 3 }
+          ]]
+        : []),
 
       [{ content: 'III. RIWAYAT SK & PENETAPAN RESMI', colSpan: 4, styles: { fillColor: [241, 245, 249], fontStyle: 'bold', textColor: [30, 41, 59] } }],
       [
@@ -1376,11 +1419,13 @@ function openImportAsnModal() {
 function downloadAsnImportTemplate() {
   const wb = XLSX.utils.book_new();
 
-  // Deteksi kategori kustom (non-core)
-  const customCats = (AppState.master._categories || []).filter(c => !c.isCore);
+  const techSetImp = (typeof SYSTEM_TECHNICAL_ASN_KEYS !== 'undefined' ? SYSTEM_TECHNICAL_ASN_KEYS : []);
+  const customCats = (AppState.master._categories || []).filter(c => !c.isCore && !techSetImp.includes(c.key));
+  const includeBoxInTemplate = NineBoxUiHelper.canRoleEditNineBox();
 
-  // SHEET 1: Template Pengisian Data ASN (11 kolom standar + N kolom kustom)
-  const baseHeaders = ['NIP', 'Nama_Pegawai', 'Jabatan', 'Pangkat_Golongan', 'Eselon', 'OPD', 'Pendidikan_Terakhir', 'Status_Kepegawaian', 'Tgl_SK_CPNS', 'Tgl_SK_PNS', 'Tipe_Box'];
+  // SHEET 1: Template Pengisian Data ASN
+  const baseHeaders = ['NIP', 'Nama_Pegawai', 'Jabatan', 'Pangkat_Golongan', 'Eselon', 'OPD', 'Pendidikan_Terakhir', 'Status_Kepegawaian', 'Tgl_SK_CPNS', 'Tgl_SK_PNS'];
+  if (includeBoxInTemplate) baseHeaders.push('Tipe_Box');
   const customHeaders = customCats.map(c => c.title);
   const allHeaders = baseHeaders.concat(customHeaders);
 
@@ -1394,9 +1439,11 @@ function downloadAsnImportTemplate() {
     (AppState.master.pendidikan && AppState.master.pendidikan[0]) || 'Diploma IV / Sarjana (S-1)',
     (AppState.master.status_pegawai && AppState.master.status_pegawai[0]) || 'PNS',
     '2011-01-01',
-    '2012-03-01',
-    (AppState.master.tipe_box && AppState.master.tipe_box[0]) || 'Box 5 - Core / Backbone (Kinerja Sesuai Ekspektasi, Potensial Menengah)'
+    '2012-03-01'
   ];
+  if (includeBoxInTemplate) {
+    baseSample.push('');
+  }
   // Isi contoh data untuk setiap kolom kustom (ambil item pertama dari referensi)
   customCats.forEach(cat => {
     var items = AppState.master[cat.key] || [];
@@ -1527,7 +1574,7 @@ function handleImportFileSelect(e) {
       const colStatus = findCol(['status', 'kepegawaian'], -1);
       const colCpns = findCol(['cpns', 'tglcpns'], -1);
       const colPns = findCol(['skpns', 'tglpns', 'pns'], -1);
-      const colBox = findCol(['box', 'boks'], 6);
+      const colBox = findCol(['box', 'boks', 'talenta'], -1);
 
       // Deteksi kolom kustom dari header file
       const coreColIndexes = [colNip, colNama, colJabatan, colGol, colEselon, colOpd, colPend, colStatus, colCpns, colPns, colBox].filter(c => c !== -1);
@@ -1563,7 +1610,7 @@ function handleImportFileSelect(e) {
           pangkat_golongan: String(row[colGol] || '').trim(),
           eselon: String(row[colEselon] || '').trim(),
           opd: String(row[colOpd] || '').trim(),
-          tipe_box: String(row[colBox] || '').trim(),
+          tipe_box: (colBox !== -1 && NineBoxUiHelper.canRoleEditNineBox()) ? String(row[colBox] || '').trim() : '',
           pendidikan: colPend !== -1 ? String(row[colPend] || '').trim() : '',
           status_pegawai: colStatus !== -1 ? String(row[colStatus] || '').trim() : '',
           tgl_sk_cpns: colCpns !== -1 ? String(row[colCpns] || '').trim() : '',
@@ -1604,10 +1651,12 @@ function renderImportPreviewTable(rows, customColMap) {
   let previewHtml = '';
   var hasCustom = customColMap && customColMap.length > 0;
 
+  const showBoxPreview = NineBoxUiHelper.canRoleAccessNineBox();
+
   rows.forEach((item, idx) => {
     const nipCheck = validateNipBkn(item.nip);
     const nipValid = nipCheck.valid;
-    const fieldsComplete = Boolean(item.nama && item.jabatan && item.pangkat_golongan && item.eselon && item.opd && item.tipe_box);
+    const fieldsComplete = Boolean(item.nama && item.jabatan && item.pangkat_golongan && item.eselon && item.opd);
     const isRowOk = nipValid && fieldsComplete;
     if (isRowOk) validCount++;
 
@@ -1622,6 +1671,7 @@ function renderImportPreviewTable(rows, customColMap) {
         var cfKeys = Object.keys(cf);
         customTds = `<td><span class="badge bg-light text-dark border">${cfKeys.length} field</span></td>`;
       }
+      var boxTd = showBoxPreview ? `<td>${esc(item.tipe_box || 'Belum Dipetakan')}</td>` : '';
 
       previewHtml += `
         <tr>
@@ -1641,7 +1691,7 @@ function renderImportPreviewTable(rows, customColMap) {
         </td>
           <td>${esc(item.eselon)}</td>
           <td>${esc(item.opd)}</td>
-          <td>${esc(item.tipe_box)}</td>
+          ${boxTd}
           ${customTds}
         </tr>
       `;
@@ -1649,8 +1699,9 @@ function renderImportPreviewTable(rows, customColMap) {
   });
 
   // Update header preview dengan kolom kustom jika ada
+  var thBox = showBoxPreview ? '<th>Box Talenta</th>' : '';
   var thExtra = hasCustom ? '<th>Kustom</th>' : '';
-  var previewThead = `<tr><th>Baris</th><th>Status Cek</th><th>NIP</th><th>Nama</th><th>Jabatan</th><th>Golongan</th><th>Eselon</th><th>OPD</th><th>Box Talenta</th>${thExtra}</tr>`;
+  var previewThead = `<tr><th>Baris</th><th>Status Cek</th><th>NIP</th><th>Nama</th><th>Jabatan</th><th>Golongan</th><th>Eselon</th><th>OPD</th>${thBox}${thExtra}</tr>`;
   $('#import-preview-box thead').html(previewThead);
 
   $('#import-row-counter').text(`${rows.length} baris terbaca (${validCount} siap impor)`);

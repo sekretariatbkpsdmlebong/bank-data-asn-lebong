@@ -238,12 +238,20 @@ function openDashboardAsnProfileModal(item) {
     .addClass(isPria ? 'bg-primary-subtle text-primary' : 'bg-danger-subtle text-danger');
 
   // Isi grid tabel
+  const showNineBoxInModal = typeof NineBoxUiHelper !== 'undefined' ? NineBoxUiHelper.canRoleAccessNineBox() : true;
   $('#dash-modal-jabatan').text(item.jabatan || '-');
   $('#dash-modal-golongan').text(item.pangkat_golongan || '-');
   $('#dash-modal-opd').text(item.opd || '-');
   $('#dash-modal-eselon').text(item.eselon || '-');
-  $('#dash-modal-pendidikan').text(item.pendidikan || '-');
-  $('#dash-modal-box').html('<span class="badge badge-box rounded-pill">' + esc(item.tipe_box || '-') + '</span>');
+  $('#dash-modal-pendidikan').text(item.pendidikan || '-').attr('colspan', showNineBoxInModal ? 1 : 3);
+  $('#dash-modal-lbl-box, #dash-modal-box, #dash-modal-row-rekomendasi-box').toggleClass('d-none', !showNineBoxInModal);
+  if (showNineBoxInModal) {
+    $('#dash-modal-box').html(
+      typeof NineBoxUiHelper !== 'undefined'
+        ? NineBoxUiHelper.formatBoxBadgeHtml(item.tipe_box)
+        : ('<span class="badge badge-box rounded-pill">' + esc(item.tipe_box || '-') + '</span>')
+    );
+  }
 
   // TTL & Usia
   let ttlStr = '-';
@@ -292,9 +300,13 @@ function openDashboardAsnProfileModal(item) {
       }
     }
 
-    const nb = BknRulesEngine.evaluateNineBox(cf.predikat_kinerja, cf.tingkat_potensial, item.tipe_box);
-    if (nb.valid && $('#dash-modal-rekomendasi-box').length) {
-      $('#dash-modal-rekomendasi-box').text(nb.successionStatus + ': ' + nb.recommendations.join(' '));
+    if (showNineBoxInModal && $('#dash-modal-rekomendasi-box').length) {
+      const nb = BknRulesEngine.evaluateNineBox(cf.predikat_kinerja, cf.tingkat_potensial, item.tipe_box);
+      if (nb.valid) {
+        $('#dash-modal-rekomendasi-box').text(nb.successionStatus + ': ' + nb.recommendations.join(' '));
+      } else {
+        $('#dash-modal-rekomendasi-box').text('Belum dipetakan pada matriks 9-Box.');
+      }
     }
   }
 
