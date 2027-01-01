@@ -1138,36 +1138,166 @@ function handleToggleAutoAlertEmail() {
   });
 }
 
-function openTrashModal() {
-  $('#tbody-trash-asn').html('<tr><td colspan="6" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat Tempat Sampah...</td></tr>');
-  new bootstrap.Modal(document.getElementById('modalTrashAsn')).show();
+const TrashMultiSelect = {
+  filterItems: function (items, rawQuery) {
+    const list = Array.isArray(items) ? items : [];
+    const q = String(rawQuery || '').trim().toLowerCase();
+    if (!q) return list.slice();
+    return list.filter(function (it) {
+      const hay = [
+        it.nip,
+        it.nama,
+        it.jabatan,
+        it.opd,
+        it.deleted_by,
+        it.deleted_reason,
+      ]
+        .map(function (v) { return String(v || '').toLowerCase(); })
+        .join(' ');
+      return hay.indexOf(q) !== -1;
+    });
+  },
+
+  computeSelectAllState: function (visibleItems, selectedCollection) {
+    const list = Array.isArray(visibleItems) ? visibleItems : [];
+    const selectedSet = selectedCollection instanceof Set
+      ? selectedCollection
+      : new Set(Array.isArray(selectedCollection) ? selectedCollection : []);
+    let selectedVisible = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (selectedSet.has(String(list[i].id_record))) {
+        selectedVisible++;
+      }
+    }
+    const totalVisible = list.length;
+    return {
+      totalVisible: totalVisible,
+      selectedVisible: selectedVisible,
+      checked: totalVisible > 0 && selectedVisible === totalVisible,
+      indeterminate: selectedVisible > 0 && selectedVisible < totalVisible,
+    };
+  },
+
+  toggleSelectAllVisible: function (visibleItems, currentSelection, shouldSelect) {
+    const list = Array.isArray(visibleItems) ? visibleItems : [];
+    const next = new Set(Array.isArray(currentSelection) ? currentSelection : currentSelection instanceof Set ? Array.from(currentSelection) : []);
+    for (let i = 0; i < list.length; i++) {
+      const id = String(list[i].id_record || '').trim();
+      if (!id) continue;
+      if (shouldSelect) next.add(id);
+      else next.delete(id);
+    }
+    return Array.from(next);
+  },
+};
+
+if (typeof window !== 'undefined') {
+  window.TrashMultiSelect = TrashMultiSelect;
+}
+
+const TrashModalState = {
+  items: [],
+  visibleItems: [],
+  selectedIds: new Set(),
+  query: '',
+};
+
+function resetTrashSelectionState() {
+  TrashModalState.selectedIds.clear();
+  updateTrashSelectionUI();
+}
+
+function updateTrashSelectionUI() {
+  const count = TrashModalState.selectedIds.size;
+  $('#trash-selected-count').text(count);
+  $('#btn-bulk-restore-trash').prop('disabled', count === 0);
+  $('#btn-bulk-purge-trash').prop('disabled', count === 0);
+
+  const selectAllEl = document.getElementById('cb-select-all-trash');
+  if (selectAllEl) {
+    const state = TrashMultiSelect.computeSelectAllState(
+      TrashModalState.visibleItems,
+      TrashModalState.selectedIds
+    );
+    selectAllEl.disabled = state.totalVisible === 0;
+    selectAllEl.checked = state.checked;
+    selectAllEl.indeterminate = state.indeterminate;
+  }
+
+  $('#tbody-trash-asn .cb-row-trash').each(function () {
+    const id = String($(this).val() || '');
+    const isSel = TrashModalState.selectedIds.has(id);
+    if (this.checked !== isSel) this.checked = isSel;
+    $(this).closest('tr').toggleClass('trash-row-selected', isSel);
+  });
+}
+
+function renderTrashTableRows() {
+  TrashModalState.visibleItems = TrashMultiSelect.filterItems(
+    TrashModalState.items,
+    TrashModalState.query
+  );
+  const items = TrashModalState.visibleItems;
+  if (TrashModalState.items.length === 0) {
+    $('#tbody-trash-asn').html('<tr><td colspan="7" class="text-center text-muted py-4">Tempat Sampah kosong.</td></tr>');
+    updateTrashSelectionUI();
+    return;
+  }
+  if (items.length === 0) {
+    $('#tbody-trash-asn').html('<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada data di Tempat Sampah yang cocok dengan kata kunci pencarian.</td></tr>');
+    updateTrashSelectionUI();
+    return;
+  }
+  let html = '';
+  items.forEach(function (it) {
+    const recId = String(it.id_record || '');
+    const isChecked = TrashModalState.selectedIds.has(recId);
+    html += '<tr class="' + (isChecked ? 'trash-row-selected' : '') + '">'
+      + '<td class="trash-cb-col text-center">'
+      + '  <label class="trash-cb-hitarea" for="cb-trash-' + esc(recId) + '">'
+      + '    <input type="checkbox" class="form-check-input trash-cb cb-row-trash" id="cb-trash-' + esc(recId) + '" value="' + esc(recId) + '"' + (isChecked ? ' checked' : '') + ' aria-label="Pilih ' + esc(it.nama || it.nip) + '">'
+      + '  </label>'
+      + '</td>'
+      + '<td class="font-monospace small">' + esc(it.nip) + '</td>'
+      + '<td class="fw-semibold">' + esc(it.nama) + '</td>'
+      + '<td class="small">' + esc(it.jabatan) + '<div class="text-muted">' + esc(it.opd) + '</div></td>'
+      + '<td class="small">' + esc(it.deleted_by) + '<div class="text-muted">' + esc(it.deleted_reason) + '</div></td>'
+      + '<td class="small text-nowrap">' + esc(it.deleted_at) + '</td>'
+      + '<td class="text-center text-nowrap">'
+      + '  <button type="button" class="btn btn-outline-success btn-sm trash-row-btn btn-restore-trash me-1" data-id="' + esc(recId) + '" data-nama="' + esc(it.nama) + '"><i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Pulihkan</button>'
+      + '  <button type="button" class="btn btn-outline-danger btn-sm trash-row-btn btn-purge-trash" data-id="' + esc(recId) + '" data-nama="' + esc(it.nama) + '" title="Hapus Permanen" aria-label="Hapus permanen ' + esc(it.nama) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>'
+      + '</td>'
+      + '</tr>';
+  });
+  $('#tbody-trash-asn').html(html);
+  updateTrashSelectionUI();
+}
+
+function openTrashModal(isRefreshOnly) {
+  if (!isRefreshOnly) {
+    TrashModalState.query = '';
+    $('#trash-search-input').val('');
+  }
+  resetTrashSelectionState();
+  $('#tbody-trash-asn').html('<tr><td colspan="7" class="text-center py-4 text-muted"><div class="spinner-border spinner-border-sm text-primary me-2"></div>Memuat Tempat Sampah...</td></tr>');
+  const modalEl = document.getElementById('modalTrashAsn');
+  if (modalEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+    const inst = bootstrap.Modal.getOrCreateInstance(modalEl, { focus: false });
+    if (!isRefreshOnly) inst.show();
+  }
   google.script.run
     .withSuccessHandler(function (res) {
       if (!res || !res.success) {
-        $('#tbody-trash-asn').html('<tr><td colspan="6" class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</td></tr>');
+        TrashModalState.items = [];
+        TrashModalState.visibleItems = [];
+        $('#tbody-trash-asn').html('<tr><td colspan="7" class="text-center text-danger py-3">' + esc((res && res.message) || 'Gagal memuat.') + '</td></tr>');
+        updateTrashSelectionUI();
         return;
       }
-      const items = res.items || [];
-      $('#badge-trash-count').text(items.length);
-      if (items.length === 0) {
-        $('#tbody-trash-asn').html('<tr><td colspan="6" class="text-center text-muted py-4">Tempat Sampah kosong.</td></tr>');
-        return;
-      }
-      let html = '';
-      items.forEach(function (it) {
-        html += '<tr>'
-          + '<td class="font-monospace small">' + esc(it.nip) + '</td>'
-          + '<td class="fw-semibold">' + esc(it.nama) + '</td>'
-          + '<td class="small">' + esc(it.jabatan) + '<div class="text-muted">' + esc(it.opd) + '</div></td>'
-          + '<td class="small">' + esc(it.deleted_by) + '<div class="text-muted">' + esc(it.deleted_reason) + '</div></td>'
-          + '<td class="small text-nowrap">' + esc(it.deleted_at) + '</td>'
-          + '<td class="text-center text-nowrap">'
-          + '  <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 btn-restore-trash me-1" data-id="' + esc(it.id_record) + '" data-nama="' + esc(it.nama) + '"><i class="bi bi-arrow-counterclockwise me-1"></i>Pulihkan</button>'
-          + '  <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2 btn-purge-trash" data-id="' + esc(it.id_record) + '" data-nama="' + esc(it.nama) + '" title="Hapus Permanen"><i class="bi bi-x-lg"></i></button>'
-          + '</td>'
-          + '</tr>';
-      });
-      $('#tbody-trash-asn').html(html);
+      TrashModalState.items = res.items || [];
+      AppState.trashCount = TrashModalState.items.length;
+      $('#badge-trash-count').text(AppState.trashCount);
+      renderTrashTableRows();
     })
     .withFailureHandler(handleServerError)
     .getTrashAsnList(AppState.token);
@@ -2279,9 +2409,40 @@ $(document).ready(function () {
   $('#filter-log-search').on('input', renderActivityLogs);
   $('#filter-log-action').on('change', renderActivityLogs);
 
-  // 15. Event Listener Auto Alert Email, Trash (Soft Delete) & Riwayat Karir
+  // 15. Event Listener Auto Alert Email, Trash (Soft Delete & Multi-Select) & Riwayat Karir
   $('#btn-toggle-auto-alert').on('click', handleToggleAutoAlertEmail);
-  $('#btn-open-trash').on('click', openTrashModal);
+  $('#btn-open-trash').on('click', function () { openTrashModal(false); });
+  $('#btn-refresh-trash').on('click', function () { openTrashModal(true); });
+
+  $('#trash-search-input').on('input', function () {
+    TrashModalState.query = $(this).val() || '';
+    resetTrashSelectionState();
+    renderTrashTableRows();
+  });
+
+  $('#modalTrashAsn').on('hidden.bs.modal', function () {
+    TrashModalState.query = '';
+    $('#trash-search-input').val('');
+    resetTrashSelectionState();
+  });
+
+  $('#cb-select-all-trash').on('change', function () {
+    const nextIds = TrashMultiSelect.toggleSelectAllVisible(
+      TrashModalState.visibleItems,
+      TrashModalState.selectedIds,
+      this.checked
+    );
+    TrashModalState.selectedIds = new Set(nextIds);
+    updateTrashSelectionUI();
+  });
+
+  $('#tbody-trash-asn').on('change', '.cb-row-trash', function () {
+    const id = String($(this).val() || '');
+    if (!id) return;
+    if (this.checked) TrashModalState.selectedIds.add(id);
+    else TrashModalState.selectedIds.delete(id);
+    updateTrashSelectionUI();
+  });
 
   $('#tbody-trash-asn').on('click', '.btn-restore-trash', function () {
     const id = $(this).data('id');
@@ -2292,7 +2453,7 @@ $(document).ready(function () {
         hideLoading();
         if (res && res.success) {
           Swal.fire({ icon: 'success', title: 'Dipulihkan', text: res.message, timer: 1600, showConfirmButton: false });
-          openTrashModal();
+          openTrashModal(true);
           loadAllApplicationData(false);
         } else {
           Swal.fire('Gagal', (res && res.message) || 'Tidak dapat memulihkan data.', 'warning');
@@ -2300,6 +2461,53 @@ $(document).ready(function () {
       })
       .withFailureHandler(handleServerError)
       .restoreAsnFromTrash(AppState.token, id);
+  });
+
+  $('#btn-bulk-restore-trash').on('click', function () {
+    const selectedIds = Array.from(TrashModalState.selectedIds);
+    if (selectedIds.length === 0) return;
+
+    Swal.fire({
+      title: 'Pulihkan ' + selectedIds.length + ' Data ASN?',
+      html: 'Sebanyak <b>' + selectedIds.length + '</b> data terpilih akan dikembalikan ke <code>Data_ASN</code>.<br><small class="text-muted">NIP yang sudah terdaftar aktif atau ganda dalam pilihan akan dilewati otomatis dengan mempertahankan snapshot terbaru.</small>',
+      icon: 'question',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('primary'),
+      confirmButtonText: 'Ya, Pulihkan (' + selectedIds.length + ')',
+      cancelButtonText: 'Batal',
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      showLoading('Memulihkan ' + selectedIds.length + ' data ASN...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          if (!res) {
+            Swal.fire('Gagal', 'Respons server tidak valid.', 'error');
+            return;
+          }
+          const skipped = Array.isArray(res.skippedItems) ? res.skippedItems : [];
+          let extraHtml = '<p class="mb-2">' + esc(res.message || '') + '</p>';
+          if (skipped.length > 0) {
+            extraHtml += '<div class="text-start small border rounded p-2" style="max-height: 150px; overflow-y: auto;">'
+              + '<div class="fw-bold mb-1">Dilewati (' + skipped.length + '):</div><ul class="mb-0 ps-3">';
+            skipped.slice(0, 10).forEach(function (sk) {
+              extraHtml += '<li><code>' + esc(sk.nip) + '</code> ' + esc(sk.nama) + ' (' + esc(sk.reason) + ')</li>';
+            });
+            extraHtml += '</ul></div>';
+          }
+          Swal.fire({
+            icon: res.success ? (skipped.length > 0 ? 'info' : 'success') : 'warning',
+            title: res.success ? 'Pemulihan Massal Selesai' : 'Pemulihan Dibatalkan / Dilewati',
+            html: extraHtml,
+          });
+          openTrashModal(true);
+          if (res.restoredCount > 0) {
+            loadAllApplicationData(false);
+          }
+        })
+        .withFailureHandler(handleServerError)
+        .bulkRestoreAsnFromTrash(AppState.token, selectedIds);
+    });
   });
 
   $('#tbody-trash-asn').on('click', '.btn-purge-trash', function () {
@@ -2320,13 +2528,61 @@ $(document).ready(function () {
         .withSuccessHandler(function (res) {
           hideLoading();
           if (res && res.success) {
-            openTrashModal();
+            openTrashModal(true);
           } else {
             Swal.fire('Gagal', (res && res.message) || 'Gagal menghapus.', 'error');
           }
         })
         .withFailureHandler(handleServerError)
         .permanentDeleteTrashAsn(AppState.token, id);
+    });
+  });
+
+  $('#btn-bulk-purge-trash').on('click', function () {
+    const selectedIds = Array.from(TrashModalState.selectedIds);
+    if (selectedIds.length === 0) return;
+
+    Swal.fire({
+      title: 'Hapus Permanen ' + selectedIds.length + ' Data?',
+      html: 'Sebanyak <b>' + selectedIds.length + '</b> data terpilih akan dihapus permanen dari <code>Trash_ASN</code> dan <b>tidak dapat dikembalikan</b>.<br><br>Ketik kata <code>HAPUS</code> untuk melanjutkan:',
+      icon: 'warning',
+      input: 'text',
+      inputPlaceholder: 'Ketik HAPUS',
+      inputAttributes: {
+        autocapitalize: 'characters',
+        autocomplete: 'off',
+        'aria-label': 'Ketik HAPUS untuk konfirmasi hapus permanen massal',
+      },
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('danger'),
+      customClass: { confirmButton: 'swal-tone-danger' },
+      confirmButtonText: 'Hapus Permanen (' + selectedIds.length + ')',
+      cancelButtonText: 'Batal',
+      inputValidator: function (value) {
+        if (String(value || '').trim().toUpperCase() !== 'HAPUS') {
+          return 'Ketik tepat kata HAPUS untuk mengonfirmasi penghapusan permanen.';
+        }
+        return undefined;
+      },
+      didOpen: function () {
+        const inp = typeof Swal !== 'undefined' && typeof Swal.getInput === 'function' ? Swal.getInput() : null;
+        if (inp) setTimeout(function () { inp.focus(); }, 20);
+      },
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      showLoading('Menghapus permanen ' + selectedIds.length + ' data...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          if (res && res.success) {
+            Swal.fire({ icon: 'success', title: 'Dihapus Permanen', text: res.message, timer: 1800, showConfirmButton: false });
+            openTrashModal(true);
+          } else {
+            Swal.fire('Gagal', (res && res.message) || 'Gagal menghapus permanen massal.', 'error');
+          }
+        })
+        .withFailureHandler(handleServerError)
+        .bulkPermanentDeleteTrashAsn(AppState.token, selectedIds);
     });
   });
 

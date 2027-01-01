@@ -2142,3 +2142,136 @@
     break-inside: avoid;
   }
 }
+
+/* Modal Tempat Sampah (Trash_ASN) - Ceklist Multi-Select & Toolbar Aksi Massal */
+.trash-control-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default);
+  background-color: var(--bg-subtle);
+}
+
+.trash-search-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.trash-search-group .input-group {
+  flex: 1 1 220px;
+}
+
+.trash-search-group .form-control {
+  min-height: 44px;
+}
+
+.trash-bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trash-action-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trash-selection-badge {
+  background-color: #0f5c56;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+[data-bs-theme="dark"] .trash-selection-badge {
+  background-color: #2dd4bf;
+  color: #04221e;
+}
+
+.trash-table-wrap {
+  max-height: 420px;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+}
+
+.table thead.trash-thead-sticky th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: #edf4f1 !important;
+  color: #0c1f1a !important;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+[data-bs-theme="dark"] .table thead.trash-thead-sticky th {
+  background-color: #16231f !important;
+  color: #f2f7f5 !important;
+  border-color: var(--border) !important;
+}
+
+.trash-cb-col {
+  width: 48px;
+  min-width: 48px;
+  padding: 2px 4px !important;
+}
+
+.trash-cb-hitarea {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.trash-cb {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.trash-cb:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.trash-row-btn {
+  min-height: 36px;
+  padding: 4px 10px;
+}
+
+.table > tbody > tr.trash-row-selected > * {
+  background-color: #dff1ec !important;
+  color: #0c1f1a !important;
+}
+
+[data-bs-theme="dark"] .table > tbody > tr.trash-row-selected > * {
+  background-color: #16332d !important;
+  color: #f2f7f5 !important;
+}
+
+@media (min-width: 992px) {
+  .trash-control-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .trash-search-group {
+    flex: 1 1 360px;
+  }
+  .trash-bulk-actions {
+    justify-content: flex-end;
+  }
+}
