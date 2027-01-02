@@ -700,11 +700,14 @@
 
     .sidebar-footer-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
 
     .btn-sidebar-action {
-      min-height: 40px;
+      min-height: 44px;
+      min-width: 44px;
+      flex: 1 1 42%;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -712,6 +715,19 @@
       font-size: 0.82rem;
       font-weight: 600;
       border-radius: var(--radius-sm);
+    }
+
+    .btn-sidebar-2fa {
+      border-color: rgba(200, 146, 45, 0.68);
+      color: #fef3c7;
+      background-color: rgba(200, 146, 45, 0.14);
+    }
+
+    .btn-sidebar-2fa:hover,
+    .btn-sidebar-2fa:focus-visible {
+      background-color: var(--accent-gold);
+      border-color: var(--accent-gold);
+      color: #0c1f1a;
     }
 
     .app-main-wrapper {
@@ -3014,4 +3030,217 @@
   background-color: #0c1916;
   color: #99f6e4;
   border-color: #2dd4bf;
+}
+
+/* =========================================================================
+   KEAMANAN 2FA TOTP ADMINISTRATOR (STEP 2 LOGIN & MODAL PENGATURAN)
+   ========================================================================= */
+.login-input-44 {
+  min-height: 44px;
+}
+
+.modal-close-44 {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.65rem;
+}
+
+.mfa-otp-input {
+  min-height: 48px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.mfa-recovery-input {
+  min-height: 46px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.mfa-inline-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background-color: rgba(185, 28, 28, 0.11);
+  border: 1px solid rgba(185, 28, 28, 0.35);
+  color: #881313;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+[data-bs-theme="dark"] .mfa-inline-alert,
+.dark .mfa-inline-alert {
+  background-color: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fecaca;
+}
+
+.totp-status-card {
+  padding: 0.95rem 1.05rem;
+  border-radius: var(--radius-md);
+  background-color: rgba(255, 255, 255, 0.62);
+  border: 1px solid var(--border-strong);
+}
+
+.totp-status-card.is-active {
+  border-color: rgba(15, 118, 110, 0.42);
+  background-color: rgba(15, 118, 110, 0.07);
+}
+
+[data-bs-theme="dark"] .totp-status-card,
+.dark .totp-status-card {
+  background-color: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-bs-theme="dark"] .totp-status-card.is-active,
+.dark .totp-status-card.is-active {
+  background-color: rgba(20, 184, 166, 0.12);
+  border-color: rgba(45, 212, 191, 0.38);
+}
+
+/* Bingkai QR selalu putih solid (#ffffff) agar pemindai kamera tetap kontras di mode gelap */
+.totp-qr-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background-color: #ffffff;
+  border: 2px solid rgba(15, 118, 110, 0.32);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px -10px rgba(12, 31, 26, 0.25);
+  max-width: 100%;
+}
+
+.totp-qr-frame canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.totp-secret-box {
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background-color: rgba(15, 36, 31, 0.04);
+  border: 1px dashed rgba(15, 118, 110, 0.45);
+}
+
+[data-bs-theme="dark"] .totp-secret-box,
+.dark .totp-secret-box {
+  background-color: rgba(12, 25, 22, 0.72);
+  border-color: rgba(45, 212, 191, 0.42);
+}
+
+.totp-secret-code {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  word-break: break-word;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+
+.totp-recovery-warning {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background-color: rgba(200, 146, 45, 0.14);
+  border: 1px solid rgba(180, 83, 9, 0.38);
+  color: #5c3d04;
+  line-height: 1.45;
+}
+
+[data-bs-theme="dark"] .totp-recovery-warning,
+.dark .totp-recovery-warning {
+  background-color: rgba(224, 169, 67, 0.16);
+  border-color: rgba(251, 191, 36, 0.42);
+  color: #fef3c7;
+}
+
+.recovery-codes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+@media (max-width: 420px) {
+  .recovery-codes-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.recovery-code-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 9px;
+  background-color: #f8faf9;
+  border: 1px solid rgba(15, 36, 31, 0.22);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.recovery-code-idx {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #3c524b;
+  min-width: 1.35rem;
+}
+
+.recovery-code-val {
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #0c1f1a;
+  user-select: all;
+}
+
+[data-bs-theme="dark"] .recovery-code-item,
+.dark .recovery-code-item {
+  background-color: #0c1916;
+  border-color: rgba(45, 212, 191, 0.36);
+}
+
+[data-bs-theme="dark"] .recovery-code-idx,
+.dark .recovery-code-idx {
+  color: #99f6e4;
+}
+
+[data-bs-theme="dark"] .recovery-code-val,
+.dark .recovery-code-val {
+  color: #e6f7f4;
+}
+
+.totp-action-drawer {
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-sm);
+  background-color: rgba(15, 36, 31, 0.04);
+  border: 1px solid var(--border-strong);
+}
+
+.totp-action-drawer.is-danger {
+  border-color: rgba(185, 28, 28, 0.35);
+  background-color: rgba(185, 28, 28, 0.04);
+}
+
+[data-bs-theme="dark"] .totp-action-drawer,
+.dark .totp-action-drawer {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-bs-theme="dark"] .totp-action-drawer.is-danger,
+.dark .totp-action-drawer.is-danger {
+  background-color: rgba(239, 68, 68, 0.09);
+  border-color: rgba(248, 113, 113, 0.38);
 }

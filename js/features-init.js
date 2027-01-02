@@ -1610,7 +1610,133 @@ $(document).ready(function () {
     if (typeof window.renderSpaNetworkBanner === 'function') window.renderSpaNetworkBanner(false);
   }
 
-  // 5. Login Submit
+  // 5. Login Submit (Mendukung Login 1 Langkah & Verifikasi 2 Langkah TOTP Admin)
+  const loginMfaState = {
+    active: false,
+    challengeToken: '',
+    username: '',
+    isRecoveryMode: false,
+    transientPassword: ''
+  };
+
+  function showLoginMfaInlineError(msg) {
+    if (!msg) {
+      $('#login-mfa-alert').addClass('d-none');
+      $('#login-mfa-alert-text').text('');
+      return;
+    }
+    $('#login-mfa-alert-text').text(msg);
+    $('#login-mfa-alert').removeClass('d-none');
+  }
+
+  function applyLoginMfaInputMode(useRecovery, autoFocus) {
+    loginMfaState.isRecoveryMode = Boolean(useRecovery);
+    showLoginMfaInlineError('');
+    if (loginMfaState.isRecoveryMode) {
+      $('#login-mfa-heading').text('Masukkan Kode Cadangan 2FA');
+      $('#login-mfa-subtitle').html(
+        'Masukkan salah satu kode cadangan 8 karakter untuk akun <strong class="font-monospace">' +
+          esc('@' + (loginMfaState.username || 'admin')) +
+          '</strong>.'
+      );
+      $('#mfa-input-totp-wrap').addClass('d-none');
+      $('#mfa-input-recovery-wrap').removeClass('d-none');
+      $('#btn-toggle-mfa-mode-label').text('Gunakan Kode Aplikasi Autentikator');
+      if (autoFocus) {
+        setTimeout(function () { $('#login-mfa-recovery').trigger('focus'); }, 60);
+      }
+    } else {
+      $('#login-mfa-heading').text('Masukkan Kode Autentikator');
+      $('#login-mfa-subtitle').html(
+        'Buka aplikasi autentikator untuk akun <strong class="font-monospace">' +
+          esc('@' + (loginMfaState.username || 'admin')) +
+          '</strong> lalu masukkan kode 6 digit.'
+      );
+      $('#mfa-input-recovery-wrap').addClass('d-none');
+      $('#mfa-input-totp-wrap').removeClass('d-none');
+      $('#btn-toggle-mfa-mode-label').text('Gunakan Kode Cadangan');
+      if (autoFocus) {
+        setTimeout(function () { $('#login-mfa-totp').trigger('focus'); }, 60);
+      }
+    }
+  }
+
+  function resetLoginMfaState(focusSelector) {
+    loginMfaState.active = false;
+    loginMfaState.challengeToken = '';
+    loginMfaState.username = '';
+    loginMfaState.isRecoveryMode = false;
+    loginMfaState.transientPassword = '';
+    $('#login-mfa-totp').val('');
+    $('#login-mfa-recovery').val('');
+    $('#login-mfa-slow-hint').addClass('d-none');
+    showLoginMfaInlineError('');
+    $('#login-mfa-panel').addClass('d-none');
+    $('#login-step1-header, #login-form, #login-public-shortcut').removeClass('d-none');
+    if (focusSelector) {
+      setTimeout(function () { $(focusSelector).trigger('focus'); }, 60);
+    }
+  }
+  window.resetLoginMfaState = resetLoginMfaState;
+
+  function enterLoginMfaStep(challengeToken, username, transientPwd) {
+    loginMfaState.active = true;
+    loginMfaState.challengeToken = String(challengeToken || '');
+    loginMfaState.username = String(username || '');
+    loginMfaState.transientPassword = String(transientPwd || '');
+    $('#login-mfa-totp').val('');
+    $('#login-mfa-recovery').val('');
+    $('#login-step1-header, #login-form, #login-public-shortcut').addClass('d-none');
+    $('#login-mfa-panel').removeClass('d-none');
+    applyLoginMfaInputMode(false, true);
+  }
+
+  function finalizeAuthenticatedLogin(res, prefillPassword) {
+    AppState.token = res.token;
+    AppState.user = res.user;
+    SafeStore.set('ASN_TOKEN', res.token);
+    $('#login-password').val('');
+
+    if (res.enforcedPasswordReset) {
+      if (typeof window.openEnforcedPasswordModal === 'function') {
+        window.openEnforcedPasswordModal(prefillPassword || '');
+      }
+      return;
+    }
+
+    loadAllApplicationData(false);
+
+    if (res.usedRecoveryCode) {
+      setTimeout(function () {
+        Swal.fire({
+          icon: 'info',
+          title: 'Masuk dengan Kode Cadangan',
+          text:
+            'Kode cadangan tersebut telah dihapus otomatis. Sisa kode cadangan Anda saat ini: ' +
+            Number(res.remainingRecoveryCodes || 0) +
+            ' kode. Anda dapat membuat ulang kode cadangan melalui menu 2FA.',
+          confirmButtonColor: getSwalTone('primary')
+        });
+      }, 900);
+      return;
+    }
+
+    if (res.mustChangePassword) {
+      setTimeout(() => {
+        Swal.fire({
+          icon: 'warning',
+          title: 'Ganti Kata Sandi Bawaan',
+          html: 'Akun Anda terdeteksi masih menggunakan <b>kata sandi bawaan</b> (<code>admin123</code> / <code>user123</code>).<br>Demi keamanan data ASN, silakan ubah kata sandi Anda sekarang.',
+          confirmButtonText: '<i class="bi bi-key-fill me-1"></i> Buka Menu Ganti Sandi',
+          confirmButtonColor: getSwalTone('primary'),
+          allowOutsideClick: false
+        }).then(() => {
+          $('#btn-change-pwd').trigger('click');
+        });
+      }, 1200);
+    }
+  }
+
   $('#login-form').on('submit', function (e) {
     e.preventDefault();
     const username = $('#login-username').val().trim();
@@ -1623,7 +1749,7 @@ $(document).ready(function () {
     google.script.run
       .withSuccessHandler(function (res) {
         $('#login-slow-hint').addClass('d-none');
-        btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
+        btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Masuk ke Sistem');
         if (!res.success) {
           if (res.code === 'SERVICE_DISABLED') {
             $('#login-password').val('');
@@ -1640,39 +1766,18 @@ $(document).ready(function () {
           Swal.fire({ icon: 'error', title: 'Gagal Masuk', text: res.message, confirmButtonColor: getSwalTone('primary') });
           return;
         }
-        AppState.token = res.token;
-        AppState.user = res.user;
-        SafeStore.set('ASN_TOKEN', res.token);
-        $('#login-password').val('');
 
-        if (res.enforcedPasswordReset) {
-          if (typeof window.openEnforcedPasswordModal === 'function') {
-            window.openEnforcedPasswordModal(password);
-          }
+        if (res.requireMfa && res.mfaChallengeToken) {
+          $('#login-password').val('');
+          enterLoginMfaStep(res.mfaChallengeToken, res.username || username, password);
           return;
         }
 
-        loadAllApplicationData(false);
-
-        // SEC-12: Peringatan & anjuran ganti password bawaan saat login awal
-        if (res.mustChangePassword) {
-          setTimeout(() => {
-            Swal.fire({
-              icon: 'warning',
-              title: 'Ganti Kata Sandi Bawaan',
-              html: 'Akun Anda terdeteksi masih menggunakan <b>kata sandi bawaan</b> (<code>admin123</code> / <code>user123</code>).<br>Demi keamanan data ASN, silakan ubah kata sandi Anda sekarang.',
-              confirmButtonText: '<i class="bi bi-key-fill me-1"></i> Buka Menu Ganti Sandi',
-              confirmButtonColor: getSwalTone('primary'),
-              allowOutsideClick: false
-            }).then(() => {
-              $('#btn-change-pwd').trigger('click');
-            });
-          }, 1200);
-        }
+        finalizeAuthenticatedLogin(res, password);
       })
       .withFailureHandler(function (err) {
         $('#login-slow-hint').addClass('d-none');
-        btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
+        btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Masuk ke Sistem');
         if (err && err.isNetworkError) {
           Swal.fire({
             icon: 'warning',
@@ -1693,6 +1798,115 @@ $(document).ready(function () {
         Swal.fire('Kesalahan Sistem', err.message, 'error');
       })
       .loginUser(username, password);
+  });
+
+  $('#login-mfa-totp').on('input', function () {
+    const clean = TotpUiHelper.normalizeOtpInput($(this).val(), false);
+    if ($(this).val() !== clean) $(this).val(clean);
+    showLoginMfaInlineError('');
+  });
+
+  $('#login-mfa-recovery').on('input', function () {
+    const formatted = TotpUiHelper.formatRecoveryInputDisplay($(this).val());
+    if ($(this).val() !== formatted) $(this).val(formatted);
+    showLoginMfaInlineError('');
+  });
+
+  $('#btn-toggle-mfa-mode').on('click', function () {
+    applyLoginMfaInputMode(!loginMfaState.isRecoveryMode, true);
+  });
+
+  $('#btn-back-to-login').on('click', function () {
+    resetLoginMfaState('#login-password');
+  });
+
+  $('#login-mfa-form').on('submit', function (e) {
+    e.preventDefault();
+    if (!loginMfaState.active || !loginMfaState.challengeToken) {
+      resetLoginMfaState('#login-password');
+      return;
+    }
+
+    const isRec = Boolean(loginMfaState.isRecoveryMode);
+    const rawVal = isRec ? $('#login-mfa-recovery').val() : $('#login-mfa-totp').val();
+    const cleanCode = TotpUiHelper.normalizeOtpInput(rawVal, isRec);
+
+    if (!isRec && cleanCode.length !== 6) {
+      showLoginMfaInlineError('Masukkan tepat 6 digit angka dari aplikasi autentikator Anda.');
+      $('#login-mfa-totp').trigger('focus');
+      return;
+    }
+    if (isRec && cleanCode.length !== 8) {
+      showLoginMfaInlineError('Masukkan kode cadangan 8 karakter (format XXXX-XXXX).');
+      $('#login-mfa-recovery').trigger('focus');
+      return;
+    }
+
+    showLoginMfaInlineError('');
+    const btn = $('#btn-verify-mfa');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Memverifikasi Kode...');
+    $('#login-mfa-slow-hint').addClass('d-none');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        $('#login-mfa-slow-hint').addClass('d-none');
+        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1" aria-hidden="true"></i> Verifikasi &amp; Masuk');
+
+        if (!res || !res.success) {
+          const errCode = (res && res.code) || '';
+          const msg = (res && res.message) || 'Verifikasi kode 2FA gagal.';
+          if (
+            errCode === 'MFA_CHALLENGE_EXHAUSTED' ||
+            errCode === 'MFA_CHALLENGE_EXPIRED' ||
+            errCode === 'MFA_ACCOUNT_INACTIVE' ||
+            errCode === 'MFA_NOT_CONFIGURED'
+          ) {
+            resetLoginMfaState('#login-password');
+            Swal.fire({
+              icon: 'warning',
+              title: 'Verifikasi 2FA Dihentikan',
+              text: msg,
+              confirmButtonColor: getSwalTone('primary')
+            });
+            return;
+          }
+          showLoginMfaInlineError(msg);
+          if (isRec) $('#login-mfa-recovery').trigger('focus').trigger('select');
+          else $('#login-mfa-totp').trigger('focus').trigger('select');
+          return;
+        }
+
+        const pwdSnapshot = loginMfaState.transientPassword;
+        resetLoginMfaState('');
+        finalizeAuthenticatedLogin(res, pwdSnapshot);
+      })
+      .withFailureHandler(function (err) {
+        $('#login-mfa-slow-hint').addClass('d-none');
+        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1" aria-hidden="true"></i> Verifikasi &amp; Masuk');
+        if (err && err.isNetworkError) {
+          Swal.fire({
+            icon: 'warning',
+            title: err.code === 'NETWORK_OFFLINE' ? 'Koneksi Internet Terputus' : 'Gangguan Koneksi ke Server',
+            text: err.message || 'Gagal menghubungi server BKPSDM. Kode verifikasi Anda tetap aman di layar.',
+            showCancelButton: typeof err.retryAction === 'function',
+            confirmButtonColor: getSwalTone('primary'),
+            confirmButtonText: typeof err.retryAction === 'function' ? '<i class="bi bi-arrow-clockwise me-1"></i> Coba Lagi' : 'Tutup',
+            cancelButtonText: 'Tutup'
+          }).then(function (r) {
+            if (r.isConfirmed && typeof err.retryAction === 'function') {
+              btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Mencoba Ulang...');
+              err.retryAction();
+            }
+          });
+          return;
+        }
+        showLoginMfaInlineError((err && err.message) || 'Terjadi kesalahan saat memverifikasi kode 2FA.');
+      })
+      .verifyAdminTotpLogin({
+        mfaChallengeToken: loginMfaState.challengeToken,
+        code: isRec ? TotpUiHelper.formatRecoveryInputDisplay(cleanCode) : cleanCode,
+        isRecoveryCode: isRec
+      });
   });
 
   // 6. Navigasi SPA & Sidebar Kiri Collapsible (Desktop + Mobile Drawer)
@@ -2602,6 +2816,8 @@ $(document).ready(function () {
     $('#own-pwd-enforced-banner').toggleClass('d-none', !isEnforced);
     $('#btn-own-pwd-logout').toggleClass('d-none', !isEnforced);
     $('#btn-own-pwd-close-x, #btn-own-pwd-cancel').toggleClass('d-none', isEnforced);
+    const isAdm = Boolean(AppState.user && AppState.user.role === 'admin');
+    $('#own-pwd-2fa-shortcut').toggleClass('d-none', Boolean(isEnforced) || !isAdm);
   }
 
   function openEnforcedPasswordModal(prefillOldPwd) {
@@ -2686,6 +2902,370 @@ $(document).ready(function () {
         handleServerError(err);
       })
       .changeOwnPassword(AppState.token, oldPwd, newPwd);
+  });
+
+  // 11B. Pengaturan Keamanan 2FA Autentikator (Khusus Admin BKPSDM)
+  const adminTotpModalState = {
+    setupToken: '',
+    secretBase32: '',
+    otpauthUri: '',
+    oneTimeCodes: [],
+    lastStatus: null
+  };
+
+  function setAdminTotpView(stateName) {
+    const states = ['loading', 'error', 'inactive', 'setup', 'recovery-once', 'active'];
+    for (let i = 0; i < states.length; i++) {
+      $('#totp-state-' + states[i]).toggleClass('d-none', states[i] !== stateName);
+    }
+  }
+
+  function clearAdminTotpSensitiveDom() {
+    adminTotpModalState.setupToken = '';
+    adminTotpModalState.secretBase32 = '';
+    adminTotpModalState.otpauthUri = '';
+    adminTotpModalState.oneTimeCodes = [];
+    if (typeof TotpUiHelper !== 'undefined' && typeof TotpUiHelper.clearSensitiveDom === 'function') {
+      TotpUiHelper.clearSensitiveDom();
+    }
+  }
+  window.clearAdminTotpSensitiveDom = clearAdminTotpSensitiveDom;
+
+  function renderActiveTotpStatusCard(statusObj) {
+    const st = statusObj || {};
+    adminTotpModalState.lastStatus = st;
+    const rem = Number(st.remainingRecoveryCodes || 0);
+    $('#totp-active-since').text(st.activatedAt || '-');
+    $('#totp-remaining-count').text(rem + ' dari 8 kode');
+    $('#totp-low-recovery-alert').toggleClass('d-none', rem > 2);
+    $('#totp-panel-regenerate, #totp-panel-disable').addClass('d-none');
+    $('#btn-show-regen-panel, #btn-show-disable-panel').attr('aria-expanded', 'false');
+    setAdminTotpView('active');
+  }
+
+  function renderOneTimeRecoveryCodesView(codes, nextStatusObj) {
+    const list = Array.isArray(codes) ? codes.slice() : [];
+    adminTotpModalState.oneTimeCodes = list;
+    adminTotpModalState.lastStatus = nextStatusObj || adminTotpModalState.lastStatus;
+    const html = list
+      .map(function (c, i) {
+        return (
+          '<div class="recovery-code-item">' +
+          '<span class="recovery-code-idx">' + (i + 1) + '.</span>' +
+          '<span class="recovery-code-val">' + esc(c) + '</span>' +
+          '</div>'
+        );
+      })
+      .join('');
+    $('#totp-recovery-codes-grid').html(html);
+    setAdminTotpView('recovery-once');
+  }
+
+  function fetchAndRenderAdminTotpStatus() {
+    clearAdminTotpSensitiveDom();
+    setAdminTotpView('loading');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (!res || !res.success) {
+          $('#totp-error-msg').text((res && res.message) || 'Gagal memuat status 2FA.');
+          setAdminTotpView('error');
+          return;
+        }
+        if (res.enabled) {
+          renderActiveTotpStatusCard(res);
+        } else {
+          setAdminTotpView('inactive');
+        }
+      })
+      .withFailureHandler(function (err) {
+        $('#totp-error-msg').text((err && err.message) || 'Gagal terhubung ke server BKPSDM.');
+        setAdminTotpView('error');
+      })
+      .getAdminTotpStatus(AppState.token);
+  }
+
+  function openAdminTotpModal() {
+    if (!AppState.user || AppState.user.role !== 'admin') return;
+    if (typeof closeMobileSidebar === 'function') {
+      closeMobileSidebar(false);
+    }
+    const modalEl = document.getElementById('modalAdminTotp');
+    if (!modalEl) return;
+    const existing = bootstrap.Modal.getInstance(modalEl);
+    const inst = existing || new bootstrap.Modal(modalEl, { backdrop: true, keyboard: true });
+    inst.show();
+    fetchAndRenderAdminTotpStatus();
+  }
+
+  $('#btn-open-admin-2fa').on('click', function () {
+    openAdminTotpModal();
+  });
+
+  $('#btn-shortcut-admin-2fa').on('click', function () {
+    const pwdModalEl = document.getElementById('modalOwnPassword');
+    const pwdInst = pwdModalEl ? bootstrap.Modal.getInstance(pwdModalEl) : null;
+    if (pwdInst) pwdInst.hide();
+    setTimeout(function () { openAdminTotpModal(); }, 180);
+  });
+
+  $('#modalAdminTotp').on('hidden.bs.modal', function () {
+    clearAdminTotpSensitiveDom();
+  });
+
+  $('#btn-retry-totp-status').on('click', function () {
+    fetchAndRenderAdminTotpStatus();
+  });
+
+  $('#btn-begin-totp-setup').on('click', function () {
+    const btn = $(this);
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyiapkan Kunci...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        btn.prop('disabled', false).html('<i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i> Mulai Aktifkan 2FA');
+        if (!res || !res.success) {
+          Swal.fire({ icon: 'warning', title: 'Penyiapan Gagal', text: (res && res.message) || 'Tidak dapat memulai penyiapan 2FA.', confirmButtonColor: getSwalTone('primary') });
+          return;
+        }
+        adminTotpModalState.setupToken = String(res.setupToken || '');
+        adminTotpModalState.secretBase32 = String(res.secretBase32 || '');
+        adminTotpModalState.otpauthUri = String(res.otpauthUri || '');
+
+        $('#totp-manual-secret').text(TotpUiHelper.formatSecretForDisplay(res.secretBase32));
+        $('#totp-setup-confirm-code').val('');
+        setAdminTotpView('setup');
+
+        const canvas = document.getElementById('totp-qr-canvas');
+        const qrOk = TotpUiHelper.renderOtpAuthQrToCanvas(canvas, res.otpauthUri);
+        if (!qrOk) {
+          Swal.fire({
+            icon: 'info',
+            title: 'Gunakan Kode Rahasia Manual',
+            text: 'QR Code lokal tidak dapat digambar pada peramban ini. Salin kode rahasia Base32 secara manual ke aplikasi autentikator Anda.',
+            confirmButtonColor: getSwalTone('primary')
+          });
+        }
+        setTimeout(function () { $('#totp-setup-confirm-code').trigger('focus'); }, 120);
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i> Mulai Aktifkan 2FA');
+        handleServerError(err);
+      })
+      .beginAdminTotpSetup(AppState.token);
+  });
+
+  $('#btn-copy-totp-secret').on('click', function () {
+    const rawSecret = adminTotpModalState.secretBase32;
+    if (!rawSecret) return;
+    const btn = $(this);
+    TotpUiHelper.copyTextCompat(rawSecret).then(function (copied) {
+      if (copied) {
+        btn.html('<i class="bi bi-check2 me-1" aria-hidden="true"></i> Tersalin');
+        setTimeout(function () {
+          btn.html('<i class="bi bi-clipboard me-1" aria-hidden="true"></i> Salin Kode Rahasia');
+        }, 1800);
+      } else {
+        Swal.fire('Salin Manual', 'Sorot dan salin teks kode rahasia pada kotak di bawah.', 'info');
+      }
+    });
+  });
+
+  $('#btn-cancel-totp-setup').on('click', function () {
+    clearAdminTotpSensitiveDom();
+    setAdminTotpView('inactive');
+  });
+
+  $('#totp-setup-confirm-code, #totp-regen-code').on('input', function () {
+    const clean = TotpUiHelper.normalizeOtpInput($(this).val(), false);
+    if ($(this).val() !== clean) $(this).val(clean);
+  });
+
+  $('#form-confirm-totp-setup').on('submit', function (e) {
+    e.preventDefault();
+    const code = TotpUiHelper.normalizeOtpInput($('#totp-setup-confirm-code').val(), false);
+    if (code.length !== 6) {
+      Swal.fire({ icon: 'warning', title: 'Kode Belum Lengkap', text: 'Masukkan 6 digit angka dari aplikasi autentikator Anda.', confirmButtonColor: getSwalTone('primary') });
+      return;
+    }
+    const btn = $('#btn-submit-totp-setup');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Mengaktifkan...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Verifikasi &amp; Aktifkan');
+        if (!res || !res.success) {
+          Swal.fire({ icon: 'warning', title: 'Verifikasi Gagal', text: (res && res.message) || 'Kode 6 digit tidak sesuai.', confirmButtonColor: getSwalTone('primary') });
+          return;
+        }
+        adminTotpModalState.setupToken = '';
+        adminTotpModalState.secretBase32 = '';
+        adminTotpModalState.otpauthUri = '';
+        renderOneTimeRecoveryCodesView(res.recoveryCodes || [], {
+          enabled: true,
+          activatedAt: res.activatedAt || '',
+          updatedAt: res.updatedAt || '',
+          remainingRecoveryCodes: Number(res.remainingRecoveryCodes || 8)
+        });
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1" aria-hidden="true"></i> Verifikasi &amp; Aktifkan');
+        handleServerError(err);
+      })
+      .confirmAdminTotpSetup(AppState.token, {
+        setupToken: adminTotpModalState.setupToken,
+        code: code
+      });
+  });
+
+  $('#btn-copy-all-recovery').on('click', function () {
+    const codes = adminTotpModalState.oneTimeCodes || [];
+    if (!codes.length) return;
+    const uname = (AppState.user && AppState.user.username) || 'admin';
+    const ts = (adminTotpModalState.lastStatus && (adminTotpModalState.lastStatus.updatedAt || adminTotpModalState.lastStatus.activatedAt)) || '';
+    const txt = TotpUiHelper.buildRecoveryCodesTxtContent(uname, codes, ts);
+    const btn = $(this);
+    TotpUiHelper.copyTextCompat(txt).then(function (ok) {
+      if (ok) {
+        btn.html('<i class="bi bi-check2-all me-1" aria-hidden="true"></i> Tersalin');
+        setTimeout(function () {
+          btn.html('<i class="bi bi-clipboard-check me-1" aria-hidden="true"></i> Salin Semua');
+        }, 1800);
+      }
+    });
+  });
+
+  $('#btn-download-recovery-txt').on('click', function () {
+    const codes = adminTotpModalState.oneTimeCodes || [];
+    if (!codes.length) return;
+    const uname = String((AppState.user && AppState.user.username) || 'admin').replace(/[^a-zA-Z0-9_-]/g, '');
+    const ts = (adminTotpModalState.lastStatus && (adminTotpModalState.lastStatus.updatedAt || adminTotpModalState.lastStatus.activatedAt)) || '';
+    const txt = TotpUiHelper.buildRecoveryCodesTxtContent(uname, codes, ts);
+    const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+    saveBlobCompat(blob, 'BKPSDM_Lebong_Recovery_Codes_' + uname + '_' + buildTimestampSlug() + '.txt');
+  });
+
+  $('#btn-finish-recovery-view').on('click', function () {
+    const nextStatus = adminTotpModalState.lastStatus || {
+      enabled: true,
+      activatedAt: '-',
+      remainingRecoveryCodes: 8
+    };
+    clearAdminTotpSensitiveDom();
+    renderActiveTotpStatusCard(nextStatus);
+  });
+
+  $('#btn-show-regen-panel').on('click', function () {
+    const isHidden = $('#totp-panel-regenerate').hasClass('d-none');
+    $('#totp-panel-disable').addClass('d-none');
+    $('#btn-show-disable-panel').attr('aria-expanded', 'false');
+    $('#totp-panel-regenerate').toggleClass('d-none', !isHidden);
+    $(this).attr('aria-expanded', isHidden ? 'true' : 'false');
+    if (isHidden) {
+      $('#form-regen-recovery')[0].reset();
+      setTimeout(function () { $('#totp-regen-password').trigger('focus'); }, 80);
+    }
+  });
+
+  $('#btn-cancel-regen-panel').on('click', function () {
+    $('#totp-panel-regenerate').addClass('d-none');
+    $('#btn-show-regen-panel').attr('aria-expanded', 'false');
+    $('#form-regen-recovery')[0].reset();
+  });
+
+  $('#form-regen-recovery').on('submit', function (e) {
+    e.preventDefault();
+    const pwd = $('#totp-regen-password').val();
+    const code = TotpUiHelper.normalizeOtpInput($('#totp-regen-code').val(), false);
+    if (!pwd || code.length !== 6) {
+      Swal.fire({ icon: 'warning', title: 'Data Belum Lengkap', text: 'Masukkan kata sandi saat ini dan 6 digit kode aplikasi autentikator.', confirmButtonColor: getSwalTone('primary') });
+      return;
+    }
+    const btn = $('#btn-submit-regen-recovery');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Memproses...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        btn.prop('disabled', false).html('<i class="bi bi-key-fill me-1" aria-hidden="true"></i> Terbitkan 8 Kode Baru');
+        if (!res || !res.success) {
+          Swal.fire({ icon: 'warning', title: 'Gagal Menerbitkan Kode', text: (res && res.message) || 'Verifikasi gagal.', confirmButtonColor: getSwalTone('primary') });
+          return;
+        }
+        $('#form-regen-recovery')[0].reset();
+        const prevActivated = (adminTotpModalState.lastStatus && adminTotpModalState.lastStatus.activatedAt) || '-';
+        renderOneTimeRecoveryCodesView(res.recoveryCodes || [], {
+          enabled: true,
+          activatedAt: prevActivated,
+          updatedAt: res.updatedAt || prevActivated,
+          remainingRecoveryCodes: Number(res.remainingRecoveryCodes || 8)
+        });
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-key-fill me-1" aria-hidden="true"></i> Terbitkan 8 Kode Baru');
+        handleServerError(err);
+      })
+      .regenerateAdminRecoveryCodes(AppState.token, {
+        currentPassword: pwd,
+        code: code
+      });
+  });
+
+  $('#btn-show-disable-panel').on('click', function () {
+    const isHidden = $('#totp-panel-disable').hasClass('d-none');
+    $('#totp-panel-regenerate').addClass('d-none');
+    $('#btn-show-regen-panel').attr('aria-expanded', 'false');
+    $('#totp-panel-disable').toggleClass('d-none', !isHidden);
+    $(this).attr('aria-expanded', isHidden ? 'true' : 'false');
+    if (isHidden) {
+      $('#form-disable-totp')[0].reset();
+      setTimeout(function () { $('#totp-disable-password').trigger('focus'); }, 80);
+    }
+  });
+
+  $('#btn-cancel-disable-panel').on('click', function () {
+    $('#totp-panel-disable').addClass('d-none');
+    $('#btn-show-disable-panel').attr('aria-expanded', 'false');
+    $('#form-disable-totp')[0].reset();
+  });
+
+  $('#form-disable-totp').on('submit', function (e) {
+    e.preventDefault();
+    const pwd = $('#totp-disable-password').val();
+    const rawCode = String($('#totp-disable-code').val() || '').trim();
+    if (!pwd || !rawCode) {
+      Swal.fire({ icon: 'warning', title: 'Data Belum Lengkap', text: 'Masukkan kata sandi saat ini serta kode TOTP 6 digit atau kode cadangan.', confirmButtonColor: getSwalTone('primary') });
+      return;
+    }
+    const btn = $('#btn-submit-disable-totp');
+    btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menonaktifkan...');
+
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        btn.prop('disabled', false).html('<i class="bi bi-shield-slash me-1" aria-hidden="true"></i> Konfirmasi Nonaktifkan');
+        if (!res || !res.success) {
+          Swal.fire({ icon: 'warning', title: 'Gagal Menonaktifkan 2FA', text: (res && res.message) || 'Verifikasi gagal.', confirmButtonColor: getSwalTone('primary') });
+          return;
+        }
+        clearAdminTotpSensitiveDom();
+        setAdminTotpView('inactive');
+        Swal.fire({
+          icon: 'success',
+          title: '2FA Dinonaktifkan',
+          text: res.message || 'Autentikasi 2 Faktor telah dinonaktifkan.',
+          timer: 1800,
+          showConfirmButton: false
+        });
+      })
+      .withFailureHandler(function (err) {
+        btn.prop('disabled', false).html('<i class="bi bi-shield-slash me-1" aria-hidden="true"></i> Konfirmasi Nonaktifkan');
+        handleServerError(err);
+      })
+      .disableAdminTotp(AppState.token, {
+        currentPassword: pwd,
+        code: rawCode
+      });
   });
 
   // 12. Manajemen Akun Pengguna & Reset Password (Admin — Multi-OPD Eksklusif)

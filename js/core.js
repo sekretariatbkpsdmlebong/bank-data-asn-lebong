@@ -353,6 +353,7 @@ function hideLoading() {
   $('#loading-overlay').hide();
   $('#loading-slow-hint').addClass('d-none');
   $('#login-slow-hint').addClass('d-none');
+  $('#login-mfa-slow-hint').addClass('d-none');
 }
 
 let spaBannerHideTimer = null;
@@ -394,9 +395,14 @@ if (typeof window !== 'undefined') {
     if (hint) {
       hint.classList.toggle('d-none', !isSlow);
     }
+    const isLoginAction = action === 'loginUser' || action === 'verifyAdminTotpLogin';
     const loginHint = document.getElementById('login-slow-hint');
     if (loginHint) {
-      loginHint.classList.toggle('d-none', !(isSlow && action === 'loginUser'));
+      loginHint.classList.toggle('d-none', !(isSlow && isLoginAction));
+    }
+    const mfaHint = document.getElementById('login-mfa-slow-hint');
+    if (mfaHint) {
+      mfaHint.classList.toggle('d-none', !(isSlow && action === 'verifyAdminTotpLogin'));
     }
   };
   window.renderSpaNetworkBanner = renderSpaNetworkBanner;
@@ -464,7 +470,9 @@ function saveBlobCompat(blob, fileName) {
         ? 'application/pdf'
         : (ext === 'xlsx'
           ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-          : (ext === 'csv' ? 'text/csv' : 'application/octet-stream'));
+          : (ext === 'csv'
+            ? 'text/csv'
+            : (ext === 'txt' ? 'text/plain' : 'application/octet-stream')));
       const cleanMime = (blob && blob.type) ? String(blob.type).split(';')[0].trim() : fallbackMime;
       try {
         window.AndroidBridge.saveFile(fileName, cleanMime || fallbackMime, base64);
@@ -492,6 +500,168 @@ function buildTimestampSlug() {
   const d = new Date();
   const pad = n => String(n).padStart(2, '0');
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+}
+
+const TotpUiHelper = {
+  formatSecretForDisplay: function (secretBase32) {
+    const clean = String(secretBase32 == null ? '' : secretBase32)
+      .replace(/[\s=-]+/g, '')
+      .toUpperCase();
+    if (!clean) return '';
+    const groups = [];
+    for (let i = 0; i < clean.length; i += 4) {
+      groups.push(clean.slice(i, i + 4));
+    }
+    return groups.join(' ');
+  },
+
+  normalizeOtpInput: function (raw, isRecovery) {
+    const s = String(raw == null ? '' : raw);
+    if (isRecovery) {
+      return s.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8);
+    }
+    return s.replace(/\D/g, '').slice(0, 6);
+  },
+
+  formatRecoveryInputDisplay: function (raw) {
+    const clean = this.normalizeOtpInput(raw, true);
+    return clean.length > 4 ? clean.slice(0, 4) + '-' + clean.slice(4) : clean;
+  },
+
+  isValidOtpAuthUri: function (uri) {
+    const s = String(uri == null ? '' : uri).trim();
+    return /^otpauth:\/\/totp\/[^\s]+$/i.test(s) && /[?&]secret=[A-Z2-7]{16,}/i.test(s);
+  },
+
+  // Render QR Code locally on Canvas without any external network call.
+  renderOtpAuthQrToCanvas: function (canvasEl, otpauthUri) {
+    if (!canvasEl || typeof canvasEl.getContext !== 'function' || !this.isValidOtpAuthUri(otpauthUri)) {
+      return false;
+    }
+    const qrcodeFn =
+      (typeof window !== 'undefined' && typeof window.qrcode === 'function' && window.qrcode) ||
+      (typeof qrcode === 'function' ? qrcode : null);
+    if (typeof qrcodeFn !== 'function') {
+      return false;
+    }
+    try {
+      const qr = qrcodeFn(0, 'M');
+      qr.addData(String(otpauthUri).trim(), 'Byte');
+      qr.make();
+
+      const moduleCount = qr.getModuleCount();
+      const quietModules = 3;
+      const totalModules = moduleCount + quietModules * 2;
+      const cellSize = Math.max(4, Math.floor(220 / totalModules));
+      const canvasSize = totalModules * cellSize;
+
+      canvasEl.width = canvasSize;
+      canvasEl.height = canvasSize;
+      const ctx = canvasEl.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+      ctx.fillStyle = '#0c1f1a';
+      for (let r = 0; r < moduleCount; r++) {
+        for (let c = 0; c < moduleCount; c++) {
+          if (qr.isDark(r, c)) {
+            ctx.fillRect(
+              (c + quietModules) * cellSize,
+              (r + quietModules) * cellSize,
+              cellSize,
+              cellSize
+            );
+          }
+        }
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  buildRecoveryCodesTxtContent: function (username, codes, generatedAtText) {
+    const list = Array.isArray(codes) ? codes : [];
+    const ts = String(generatedAtText || new Date().toLocaleString('id-ID')).trim();
+    const lines = [
+      'KODE CADANGAN 2FA ADMINISTRATOR - BANK DATA ASN',
+      'BKPSDM KABUPATEN LEBONG',
+      '====================================================',
+      'Akun Administrator : @' + String(username || 'admin').trim(),
+      'Waktu Penerbitan   : ' + ts,
+      '',
+      'PENTING:',
+      '1. Setiap kode cadangan di bawah ini hanya berlaku SATU KALI pakai.',
+      '2. Gunakan kode ini apabila ponsel atau aplikasi autentikator Anda hilang atau rusak.',
+      '3. Simpan berkas ini di tempat aman dan rahasia, jangan bagikan kepada siapa pun.',
+      '',
+      'DAFTAR ' + list.length + ' KODE CADANGAN:',
+    ];
+    for (let i = 0; i < list.length; i++) {
+      lines.push((i + 1) + '. ' + String(list[i] || '').trim());
+    }
+    lines.push('====================================================');
+    return lines.join('\r\n');
+  },
+
+  copyTextCompat: function (text) {
+    const str = String(text == null ? '' : text);
+    if (!str) return Promise.resolve(false);
+    if (
+      typeof navigator !== 'undefined' &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === 'function'
+    ) {
+      return navigator.clipboard
+        .writeText(str)
+        .then(function () { return true; })
+        .catch(function () { return TotpUiHelper._fallbackExecCopy(str); });
+    }
+    return Promise.resolve(this._fallbackExecCopy(str));
+  },
+
+  _fallbackExecCopy: function (str) {
+    try {
+      if (typeof document === 'undefined' || !document.createElement || !document.body) {
+        return false;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = str;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = Boolean(document.execCommand && document.execCommand('copy'));
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  clearSensitiveDom: function () {
+    $('#totp-manual-secret').text('-');
+    $('#totp-setup-confirm-code').val('');
+    $('#totp-regen-password, #totp-regen-code').val('');
+    $('#totp-disable-password, #totp-disable-code').val('');
+    $('#totp-recovery-codes-grid').empty();
+    $('#totp-panel-regenerate, #totp-panel-disable').addClass('d-none');
+    $('#btn-show-regen-panel, #btn-show-disable-panel').attr('aria-expanded', 'false');
+    if (typeof document !== 'undefined' && document.getElementById) {
+      const canvas = document.getElementById('totp-qr-canvas');
+      if (canvas && typeof canvas.getContext === 'function') {
+        const ctx = canvas.getContext('2d');
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.TotpUiHelper = TotpUiHelper;
 }
 
 /**
@@ -1236,7 +1406,30 @@ function loadAllApplicationData(isSilentRestore) {
 function switchToLoginScreen() {
   hideLoading();
   if (typeof AsnPhotoManager !== 'undefined') AsnPhotoManager.clearAll();
-  $('body').removeClass('sidebar-mobile-open');
+  if (typeof TotpUiHelper !== 'undefined' && typeof TotpUiHelper.clearSensitiveDom === 'function') {
+    try { TotpUiHelper.clearSensitiveDom(); } catch (e) {}
+  }
+  if (typeof window !== 'undefined' && typeof window.resetLoginMfaState === 'function') {
+    try { window.resetLoginMfaState(); } catch (e) {}
+  }
+  if (typeof window !== 'undefined' && typeof window.clearAdminTotpSensitiveDom === 'function') {
+    try { window.clearAdminTotpSensitiveDom(); } catch (e) {}
+  }
+  try {
+    if (typeof document !== 'undefined' && document.querySelectorAll) {
+      document.querySelectorAll('.modal.show').forEach(function (modalEl) {
+        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+          const inst = bootstrap.Modal.getInstance(modalEl);
+          if (inst) inst.hide();
+        }
+        modalEl.classList.remove('show');
+      });
+      document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+        if (bd.parentNode) bd.parentNode.removeChild(bd);
+      });
+    }
+  } catch (e) {}
+  $('body').removeClass('sidebar-mobile-open modal-open').css('overflow', '');
   $('#app-section').addClass('d-none');
   $('#operator-maintenance-section').addClass('d-none');
   $('#login-section').removeClass('d-none');
