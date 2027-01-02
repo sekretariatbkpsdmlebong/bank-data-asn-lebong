@@ -1347,8 +1347,154 @@ function loadAsnRiwayatList(nip) {
     .getAsnRiwayat(AppState.token, nip);
 }
 
+const AsnModalPhotoController = {
+  DEFAULT_HINT: 'Format JPG, PNG, atau WebP. Otomatis dikompresi maks. 400x400 px (< 150 KB) dan hanya tampil di sistem internal.',
+  state: {
+    mode: 'unchanged',
+    existingFileId: '',
+    existingNip: '',
+    staged: null,
+    loadSeq: 0
+  },
+
+  updatePreviewInitials: function (rawName) {
+    const initials = typeof extractAsnInitials === 'function' ? extractAsnInitials(rawName) : 'ASN';
+    $('#asn-photo-preview-initials').text(initials);
+  },
+
+  initForItem: function (item) {
+    this.state.loadSeq++;
+    const curSeq = this.state.loadSeq;
+    const fotoId = (typeof AsnPhotoManager !== 'undefined' && item)
+      ? AsnPhotoManager.getItemPhotoId(item)
+      : '';
+    this.state.mode = 'unchanged';
+    this.state.existingFileId = fotoId;
+    this.state.existingNip = String((item && item.nip) || '').trim();
+    this.state.staged = null;
+
+    $('#asn-photo-input').val('');
+    this.updatePreviewInitials(item ? item.nama : ($('#asn-nama').val() || ''));
+
+    const previewImg = $('#asn-photo-preview-img');
+    const badge = $('#asn-photo-state-badge');
+    const pickLbl = $('#lbl-asn-photo-pick');
+    const removeBtn = $('#btn-asn-photo-remove');
+    const feedback = $('#asn-photo-feedback');
+
+    if (!fotoId) {
+      previewImg.attr('src', '').addClass('d-none');
+      pickLbl.text('Pilih Foto');
+      removeBtn.addClass('d-none');
+      badge.text('Opsional');
+      feedback.text(this.DEFAULT_HINT).removeClass('text-danger text-success fw-semibold');
+      return;
+    }
+
+    pickLbl.text('Ganti Foto');
+    removeBtn.removeClass('d-none');
+    badge.text('Tersimpan');
+
+    const cachedUri = (typeof AsnPhotoManager !== 'undefined') ? AsnPhotoManager.getCached(fotoId) : '';
+    if (cachedUri) {
+      previewImg.attr('src', cachedUri).removeClass('d-none');
+      feedback.text('Foto profil tersimpan di folder Google Drive privat pegawai.').removeClass('text-danger text-success fw-semibold');
+      return;
+    }
+
+    previewImg.attr('src', '').addClass('d-none');
+    feedback.text('Memuat pratinjau foto profil tersimpan...').removeClass('text-danger text-success fw-semibold');
+
+    const self = this;
+    if (typeof AsnPhotoManager !== 'undefined') {
+      AsnPhotoManager.ensurePhotoByItem(item).then(function (uri) {
+        if (self.state.loadSeq !== curSeq || self.state.mode !== 'unchanged') return;
+        if (uri && uri.indexOf('data:image/') === 0) {
+          previewImg.attr('src', uri).removeClass('d-none');
+          feedback.text('Foto profil tersimpan di folder Google Drive privat pegawai.');
+        } else {
+          feedback.text('Pratinjau foto belum dapat dimuat. Anda tetap dapat mengganti atau menghapus foto.');
+        }
+      });
+    }
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.AsnModalPhotoController = AsnModalPhotoController;
+  window.initAsnModalPhotoState = function (item) {
+    AsnModalPhotoController.initForItem(item);
+  };
+}
+
 $(document).ready(function () {
   initDashboardSearch();
+
+  $('#asn-nama').on('input', function () {
+    AsnModalPhotoController.updatePreviewInitials($(this).val());
+  });
+
+  $('#btn-asn-photo-pick').on('click', function () {
+    const inp = document.getElementById('asn-photo-input');
+    if (inp) inp.click();
+  });
+
+  $('#asn-photo-input').on('change', async function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+
+    const pickBtn = $('#btn-asn-photo-pick');
+    const feedback = $('#asn-photo-feedback');
+    pickBtn.prop('disabled', true);
+    feedback.text('Mengompresi foto ke ukuran optimal (maks. 400x400 px)...').removeClass('text-danger text-success fw-semibold');
+
+    try {
+      const compressed = await AsnPhotoManager.compressImageFile(file);
+      AsnModalPhotoController.state.loadSeq++;
+      AsnModalPhotoController.state.mode = 'upload';
+      AsnModalPhotoController.state.staged = compressed;
+
+      $('#asn-photo-preview-img').attr('src', compressed.dataUrl).removeClass('d-none');
+      $('#lbl-asn-photo-pick').text('Ganti Foto');
+      $('#btn-asn-photo-remove').removeClass('d-none');
+      $('#asn-photo-state-badge').text('Siap Disimpan');
+      feedback
+        .text('Siap diunggah saat Simpan Data: ' + compressed.width + 'x' + compressed.height + ' px (' + compressed.sizeKb + ' KB, JPEG).')
+        .removeClass('text-danger')
+        .addClass('text-success fw-semibold');
+    } catch (err) {
+      const msg = (err && err.message) ? err.message : 'Gagal memproses berkas foto.';
+      feedback.text(msg).removeClass('text-success').addClass('text-danger fw-semibold');
+      Swal.fire('Foto Tidak Valid', msg, 'warning');
+    } finally {
+      pickBtn.prop('disabled', false);
+      e.target.value = '';
+    }
+  });
+
+  $('#btn-asn-photo-remove').on('click', function () {
+    AsnModalPhotoController.state.loadSeq++;
+    AsnModalPhotoController.state.staged = null;
+    $('#asn-photo-input').val('');
+    $('#asn-photo-preview-img').attr('src', '').addClass('d-none');
+    $('#btn-asn-photo-remove').addClass('d-none');
+    $('#lbl-asn-photo-pick').text('Pilih Foto');
+
+    if (AsnModalPhotoController.state.existingFileId) {
+      AsnModalPhotoController.state.mode = 'delete';
+      $('#asn-photo-state-badge').text('Akan Dihapus');
+      $('#asn-photo-feedback')
+        .text('Foto profil akan dihapus dari Google Drive saat Anda menekan Simpan Data.')
+        .removeClass('text-danger text-success')
+        .addClass('fw-semibold');
+    } else {
+      AsnModalPhotoController.state.mode = 'unchanged';
+      $('#asn-photo-state-badge').text('Opsional');
+      $('#asn-photo-feedback')
+        .text(AsnModalPhotoController.DEFAULT_HINT)
+        .removeClass('text-danger text-success fw-semibold');
+    }
+  });
   
 
   // --- EVENT LISTENER CETAK BIODATA ASN (FASE 2) ---
@@ -1361,28 +1507,31 @@ $(document).ready(function () {
 
   $('#btn-modal-print-profile').on('click', function () {
     const id = $('#asn-id-record').val() || $('#asn-id').val();
-    let item = AppState.asnList.find(r => r.id_record === id);
-    if (!item) {
+    let baseItem = AppState.asnList.find(r => r.id_record === id);
+    if (!baseItem) {
       const nip = $('#asn-nip').val();
-      item = AppState.asnList.find(r => r.nip === nip);
+      baseItem = AppState.asnList.find(r => r.nip === nip);
     }
-    if (!item) {
-      // Buat objek sementara dari isian form
-      item = {
-        id_record: id || 'REC-TEMP',
-        nip: $('#asn-nip').val(),
-        nama: $('#asn-nama').val(),
-        jabatan: $('#asn-jabatan').val(),
-        pangkat_golongan: $('#asn-golongan').val(),
-        eselon: $('#asn-eselon').val(),
-        opd: $('#asn-opd').val(),
-        tipe_box: $('#asn-box').val(),
-        pendidikan: $('#asn-pendidikan').val(),
-        status_pegawai: $('#asn-status-pegawai').val(),
-        tgl_sk_cpns: $('#asn-tgl-cpns').val(),
-        tgl_sk_pns: $('#asn-tgl-pns').val(),
-        custom_fields: {}
-      };
+    const item = Object.assign({}, baseItem || {
+      id_record: id || 'REC-TEMP',
+      custom_fields: {}
+    }, {
+      nip: $('#asn-nip').val() || (baseItem && baseItem.nip) || '',
+      nama: $('#asn-nama').val() || (baseItem && baseItem.nama) || '',
+      jabatan: $('#asn-jabatan').val() || (baseItem && baseItem.jabatan) || '',
+      pangkat_golongan: $('#asn-golongan').val() || (baseItem && baseItem.pangkat_golongan) || '',
+      eselon: $('#asn-eselon').val() || (baseItem && baseItem.eselon) || '',
+      opd: $('#asn-opd').val() || (baseItem && baseItem.opd) || '',
+      tipe_box: $('#asn-box').val() || (baseItem && baseItem.tipe_box) || '',
+      pendidikan: $('#asn-pendidikan').val() || (baseItem && baseItem.pendidikan) || '',
+      status_pegawai: $('#asn-status-pegawai').val() || (baseItem && baseItem.status_pegawai) || '',
+      tgl_sk_cpns: $('#asn-tgl-cpns').val() || (baseItem && baseItem.tgl_sk_cpns) || '',
+      tgl_sk_pns: $('#asn-tgl-pns').val() || (baseItem && baseItem.tgl_sk_pns) || ''
+    });
+    if (AsnModalPhotoController.state.mode === 'upload' && AsnModalPhotoController.state.staged) {
+      item._stagedPhotoDataUrl = AsnModalPhotoController.state.staged.dataUrl;
+    } else if (AsnModalPhotoController.state.mode === 'delete') {
+      item._skipPhoto = true;
     }
     generateAsnResumePdf(item);
   });
@@ -1789,6 +1938,7 @@ $(document).ready(function () {
         const keepLogo = SafeStore.get('ASN_LOGO_B64');
         const keepSidebar = SafeStore.get('ASN_SIDEBAR_COLLAPSED');
         const keepTheme = ThemeStore.get();
+        if (typeof AsnPhotoManager !== 'undefined') AsnPhotoManager.clearAll();
         SafeStore.clear();
         if (keepLogo) SafeStore.set('ASN_LOGO_B64', keepLogo);
         if (keepSidebar) SafeStore.set('ASN_SIDEBAR_COLLAPSED', keepSidebar);
@@ -2214,18 +2364,88 @@ $(document).ready(function () {
     };
 
     const btn = $('#btn-save-asn');
+    const photoActionMode = AsnModalPhotoController.state.mode;
+    const stagedPhoto = AsnModalPhotoController.state.staged;
+    const prevPhotoFileId = AsnModalPhotoController.state.existingFileId;
     btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
+
+    const finishAsnSaveSuccess = function (msg) {
+      btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');
+      const modalInst = bootstrap.Modal.getInstance(document.getElementById('modalAsn'));
+      if (modalInst) modalInst.hide();
+      Swal.fire({ icon: 'success', title: 'Berhasil', text: msg, timer: 1600, showConfirmButton: false });
+      loadAllApplicationData(false);
+    };
+
+    const finishAsnSaveWithPhotoWarning = function (warnText) {
+      btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');
+      const modalInst = bootstrap.Modal.getInstance(document.getElementById('modalAsn'));
+      if (modalInst) modalInst.hide();
+      loadAllApplicationData(false);
+      Swal.fire({
+        icon: 'warning',
+        title: 'Data Tersimpan (Foto Belum Berhasil)',
+        text: warnText
+      });
+    };
 
     google.script.run
       .withSuccessHandler(function (res) {
-        btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');
         if (!res.success) {
+          btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');
           Swal.fire('Validasi Gagal', res.message, 'warning');
           return;
         }
-        bootstrap.Modal.getInstance(document.getElementById('modalAsn')).hide();
-        Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 1600, showConfirmButton: false });
-        loadAllApplicationData(false);
+
+        if (photoActionMode === 'upload' && stagedPhoto) {
+          btn.html('<span class="spinner-border spinner-border-sm me-1"></span>Mengunggah foto...');
+          google.script.run
+            .withSuccessHandler(function (pRes) {
+              if (pRes && pRes.success) {
+                if (prevPhotoFileId && typeof AsnPhotoManager !== 'undefined') {
+                  AsnPhotoManager.removeCached(prevPhotoFileId);
+                }
+                if (pRes.foto_file_id && pRes.dataUrl && typeof AsnPhotoManager !== 'undefined') {
+                  AsnPhotoManager.putCached(pRes.foto_file_id, pRes.dataUrl);
+                }
+                finishAsnSaveSuccess(res.message + ' Foto profil berhasil disimpan.');
+              } else {
+                finishAsnSaveWithPhotoWarning((pRes && pRes.message) || 'Data ASN tersimpan, namun foto profil gagal diunggah.');
+              }
+            })
+            .withFailureHandler(function (pErr) {
+              finishAsnSaveWithPhotoWarning('Data ASN tersimpan, namun foto profil gagal diunggah: ' + (pErr && pErr.message ? pErr.message : String(pErr)));
+            })
+            .uploadAsnPhoto(AppState.token, {
+              nip: payload.nip,
+              fileName: stagedPhoto.fileName,
+              fileMime: stagedPhoto.mime,
+              fileBase64: stagedPhoto.base64
+            });
+          return;
+        }
+
+        if (photoActionMode === 'delete' && prevPhotoFileId) {
+          btn.html('<span class="spinner-border spinner-border-sm me-1"></span>Menghapus foto...');
+          google.script.run
+            .withSuccessHandler(function (dRes) {
+              if (dRes && dRes.success) {
+                if (typeof AsnPhotoManager !== 'undefined') {
+                  AsnPhotoManager.removeCached(prevPhotoFileId);
+                }
+                finishAsnSaveSuccess(res.message + ' Foto profil berhasil dihapus.');
+              } else {
+                finishAsnSaveWithPhotoWarning((dRes && dRes.message) || 'Data ASN tersimpan, namun foto profil gagal dihapus.');
+              }
+            })
+            .withFailureHandler(function (dErr) {
+              finishAsnSaveWithPhotoWarning('Data ASN tersimpan, namun foto profil gagal dihapus: ' + (dErr && dErr.message ? dErr.message : String(dErr)));
+            })
+            .deleteAsnPhoto(AppState.token, payload.nip);
+          return;
+        }
+
+        finishAsnSaveSuccess(res.message);
       })
       .withFailureHandler(function (err) {
         btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i> Simpan Data');

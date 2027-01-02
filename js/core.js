@@ -309,6 +309,7 @@ function showOperatorMaintenanceScreen(rawStatus, fallbackMsg) {
 
   $('body').removeClass('sidebar-mobile-open modal-open').css('overflow', '');
   SafeStore.set('ASN_TOKEN', '');
+  if (typeof AsnPhotoManager !== 'undefined') AsnPhotoManager.clearAll();
   AppState.token = null;
   AppState.user = null;
 
@@ -457,8 +458,494 @@ const SYSTEM_TECHNICAL_ASN_KEYS = [
   'kinerja_2thn_status',
   'tingkat_potensial',
   'status_disiplin',
-  'gaji_pokok_terakhir'
+  'gaji_pokok_terakhir',
+  'foto_file_id'
 ];
+
+function extractAsnInitials(rawName) {
+  let clean = String(rawName || '').trim();
+  if (!clean) return 'ASN';
+
+  const commaIdx = clean.indexOf(',');
+  if (commaIdx !== -1) {
+    clean = clean.substring(0, commaIdx).trim();
+  }
+
+  const frontTitlePattern = /^(?:prof\.?|drg\.?|drs\.?|dra\.?|dr\.?|ir\.?|k\.?h\.?|hj\.?|h\.?|ns\.?|apt\.?)\s+/i;
+  let stripped = clean;
+  let guard = 0;
+  while (guard < 6 && frontTitlePattern.test(stripped)) {
+    stripped = stripped.replace(frontTitlePattern, '').trim();
+    guard++;
+  }
+
+  const target = stripped || clean;
+  const letters = target
+    .split(/\s+/)
+    .map(function (w) {
+      return w.replace(/[^A-Za-z0-9]/g, '').charAt(0);
+    })
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  return letters || 'ASN';
+}
+
+function filterBiodataCustomEntries(customFields) {
+  if (!customFields || typeof customFields !== 'object') return [];
+  const hiddenSet = new Set(SYSTEM_TECHNICAL_ASN_KEYS);
+  hiddenSet.add('foto_file_id');
+  return Object.entries(customFields).filter(function (entry) {
+    const key = String(entry[0] || '').trim();
+    const val = String(entry[1] == null ? '' : entry[1]).trim();
+    if (!key || hiddenSet.has(key)) return false;
+    return Boolean(val && val !== '-');
+  });
+}
+
+const ASN_PHOTO_SESSION_KEY = 'ASN_PHOTO_CACHE_V1';
+const ASN_PHOTO_SESSION_MAX_ITEMS = 36;
+
+const AsnPhotoManager = {
+  _memCache: new Map(),
+  _sessionLoaded: false,
+  _pendingNipToFileId: new Map(),
+  _inFlightNips: new Set(),
+  _debounceTimer: null,
+
+  _ensureSessionLoaded: function () {
+    if (this._sessionLoaded) return;
+    this._sessionLoaded = true;
+    try {
+      const raw = SafeStore.get(ASN_PHOTO_SESSION_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (let i = 0; i < parsed.length; i++) {
+          const pair = parsed[i];
+          if (Array.isArray(pair) && pair[0] && typeof pair[1] === 'string' && pair[1].indexOf('data:image/') === 0) {
+            this._memCache.set(String(pair[0]), pair[1]);
+          }
+        }
+      }
+    } catch (e) {}
+  },
+
+  _persistSessionSafe: function () {
+    try {
+      const entries = Array.from(this._memCache.entries()).slice(-ASN_PHOTO_SESSION_MAX_ITEMS);
+      SafeStore.set(ASN_PHOTO_SESSION_KEY, JSON.stringify(entries));
+    } catch (e) {}
+  },
+
+  getItemPhotoId: function (item) {
+    if (!item || typeof item !== 'object') return '';
+    return String(item.foto_file_id || (item.custom_fields && item.custom_fields.foto_file_id) || '').trim();
+  },
+
+  getCached: function (fotoFileId) {
+    const fid = String(fotoFileId || '').trim();
+    if (!fid) return '';
+    this._ensureSessionLoaded();
+    return this._memCache.get(fid) || '';
+  },
+
+  putCached: function (fotoFileId, dataUrl) {
+    const fid = String(fotoFileId || '').trim();
+    const uri = String(dataUrl || '').trim();
+    if (!fid || uri.indexOf('data:image/') !== 0) return;
+    this._ensureSessionLoaded();
+    if (this._memCache.has(fid)) {
+      this._memCache.delete(fid);
+    }
+    this._memCache.set(fid, uri);
+    if (this._memCache.size > 120) {
+      const oldestKey = this._memCache.keys().next().value;
+      if (oldestKey) this._memCache.delete(oldestKey);
+    }
+    this._persistSessionSafe();
+  },
+
+  removeCached: function (fotoFileId) {
+    const fid = String(fotoFileId || '').trim();
+    if (!fid) return;
+    this._ensureSessionLoaded();
+    if (this._memCache.delete(fid)) {
+      this._persistSessionSafe();
+    }
+  },
+
+  clearAll: function () {
+    this._memCache.clear();
+    this._pendingNipToFileId.clear();
+    this._inFlightNips.clear();
+    if (this._debounceTimer) {
+      clearTimeout(this._debounceTimer);
+      this._debounceTimer = null;
+    }
+    SafeStore.set(ASN_PHOTO_SESSION_KEY, '');
+  },
+
+  renderAvatarHtml: function (item, sizeVariant) {
+    const size = sizeVariant === 'lg' ? 'lg' : (sizeVariant === 'md' ? 'md' : 'sm');
+    const px = size === 'lg' ? 64 : (size === 'md' ? 36 : 32);
+    const initials = extractAsnInitials(item && item.nama);
+    const nip = String((item && item.nip) || '').replace(/\D/g, '');
+    const fotoId = this.getItemPhotoId(item);
+    const altText = 'Foto ' + String((item && item.nama) || 'ASN').trim();
+
+    if (!fotoId) {
+      return '<span class="asn-avatar asn-avatar-' + size + '">'
+        + '<span class="asn-avatar-initials">' + esc(initials) + '</span>'
+        + '</span>';
+    }
+
+    const cachedUri = this.getCached(fotoId);
+    if (cachedUri) {
+      return '<span class="asn-avatar asn-avatar-' + size + ' has-photo" data-photo-nip="' + esc(nip) + '" data-photo-id="' + esc(fotoId) + '" data-photo-px="' + px + '" data-photo-alt="' + esc(altText) + '">'
+        + '<span class="asn-avatar-initials">' + esc(initials) + '</span>'
+        + '<img src="' + esc(cachedUri) + '" alt="' + esc(altText) + '" width="' + px + '" height="' + px + '" class="asn-avatar-img" decoding="async">'
+        + '</span>';
+    }
+
+    return '<span class="asn-avatar asn-avatar-' + size + '" data-photo-nip="' + esc(nip) + '" data-photo-id="' + esc(fotoId) + '" data-photo-px="' + px + '" data-photo-alt="' + esc(altText) + '" data-photo-pending="1">'
+      + '<span class="asn-avatar-initials">' + esc(initials) + '</span>'
+      + '</span>';
+  },
+
+  applyPhotoToElement: function (el, dataUrl) {
+    if (!el || !dataUrl || String(dataUrl).indexOf('data:image/') !== 0) return;
+    el.removeAttribute('data-photo-pending');
+    const existingImg = el.querySelector ? el.querySelector('img.asn-avatar-img') : null;
+    if (existingImg) {
+      if (existingImg.getAttribute('src') !== dataUrl) {
+        existingImg.setAttribute('src', dataUrl);
+      }
+      el.classList.add('has-photo');
+      return;
+    }
+    if (typeof document === 'undefined' || !document.createElement) return;
+    const px = parseInt(el.getAttribute('data-photo-px') || '32', 10) || 32;
+    const img = document.createElement('img');
+    img.className = 'asn-avatar-img';
+    img.width = px;
+    img.height = px;
+    img.alt = el.getAttribute('data-photo-alt') || 'Foto ASN';
+    img.decoding = 'async';
+    img.onerror = function () {
+      if (img.parentNode) img.parentNode.removeChild(img);
+      el.classList.remove('has-photo');
+    };
+    img.src = dataUrl;
+    el.appendChild(img);
+    el.classList.add('has-photo');
+  },
+
+  hydrateVisibleAvatars: function (rootEl) {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    const scope = rootEl && rootEl.querySelectorAll ? rootEl : document;
+    const nodes = scope.querySelectorAll('[data-photo-id]');
+    if (!nodes || nodes.length === 0) return;
+
+    let hasMiss = false;
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i];
+      const fid = String(el.getAttribute('data-photo-id') || '').trim();
+      const nip = String(el.getAttribute('data-photo-nip') || '').replace(/\D/g, '');
+      if (!fid) continue;
+      const hit = this.getCached(fid);
+      if (hit) {
+        this.applyPhotoToElement(el, hit);
+      } else if (nip.length === 18 && !this._inFlightNips.has(nip)) {
+        this._pendingNipToFileId.set(nip, fid);
+        hasMiss = true;
+      }
+    }
+
+    if (hasMiss && AppState.token && typeof google !== 'undefined' && google.script && google.script.run) {
+      this._scheduleBatchFlush();
+    }
+  },
+
+  _scheduleBatchFlush: function () {
+    if (this._debounceTimer) return;
+    const self = this;
+    this._debounceTimer = setTimeout(function () {
+      self._debounceTimer = null;
+      self._flushPendingBatches();
+    }, 60);
+  },
+
+  _flushPendingBatches: function () {
+    if (!AppState.token || this._pendingNipToFileId.size === 0) return;
+    const entries = Array.from(this._pendingNipToFileId.entries());
+    this._pendingNipToFileId.clear();
+
+    const chunkSize = 25;
+    for (let i = 0; i < entries.length; i += chunkSize) {
+      const slice = entries.slice(i, i + chunkSize);
+      const nipBatch = [];
+      const localMap = {};
+      for (let j = 0; j < slice.length; j++) {
+        const nip = slice[j][0];
+        const fid = slice[j][1];
+        if (this._inFlightNips.has(nip)) continue;
+        this._inFlightNips.add(nip);
+        nipBatch.push(nip);
+        localMap[nip] = fid;
+      }
+      if (nipBatch.length === 0) continue;
+
+      const self = this;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          for (let k = 0; k < nipBatch.length; k++) {
+            self._inFlightNips.delete(nipBatch[k]);
+          }
+          const photos = (res && res.photos) || {};
+          Object.keys(photos).forEach(function (nipKey) {
+            const uri = photos[nipKey];
+            const fid = localMap[nipKey];
+            if (!fid || !uri || String(uri).indexOf('data:image/') !== 0) return;
+            self.putCached(fid, uri);
+            if (typeof document !== 'undefined' && document.querySelectorAll) {
+              const targets = document.querySelectorAll('[data-photo-id="' + fid.replace(/"/g, '') + '"]');
+              for (let t = 0; t < targets.length; t++) {
+                self.applyPhotoToElement(targets[t], uri);
+              }
+            }
+          });
+        })
+        .withFailureHandler(function () {
+          for (let k = 0; k < nipBatch.length; k++) {
+            self._inFlightNips.delete(nipBatch[k]);
+          }
+        })
+        .getAsnPhotosBatch(AppState.token, nipBatch);
+    }
+  },
+
+  ensurePhotoByItem: function (item) {
+    const self = this;
+    return new Promise(function (resolve) {
+      if (!item || item._skipPhoto) {
+        resolve('');
+        return;
+      }
+      if (item._stagedPhotoDataUrl && String(item._stagedPhotoDataUrl).indexOf('data:image/') === 0) {
+        resolve(item._stagedPhotoDataUrl);
+        return;
+      }
+      const fid = self.getItemPhotoId(item);
+      const cleanNip = String(item.nip || '').replace(/\D/g, '');
+      if (!fid || cleanNip.length !== 18) {
+        resolve('');
+        return;
+      }
+      const cached = self.getCached(fid);
+      if (cached) {
+        resolve(cached);
+        return;
+      }
+      if (!AppState.token || typeof google === 'undefined' || !google.script || !google.script.run) {
+        resolve('');
+        return;
+      }
+      let settled = false;
+      const done = function (uri) {
+        if (settled) return;
+        settled = true;
+        resolve(uri || '');
+      };
+      const timer = setTimeout(function () { done(''); }, 12000);
+      google.script.run
+        .withSuccessHandler(function (res) {
+          clearTimeout(timer);
+          const uri = (res && res.dataUrl) || '';
+          if (uri && uri.indexOf('data:image/') === 0) {
+            self.putCached(fid, uri);
+            done(uri);
+          } else {
+            done('');
+          }
+        })
+        .withFailureHandler(function () {
+          clearTimeout(timer);
+          done('');
+        })
+        .getAsnPhotoDataUrl(AppState.token, cleanNip);
+    });
+  },
+
+  compressImageFile: function (file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) {
+        reject(new Error('Berkas foto belum dipilih.'));
+        return;
+      }
+      const mime = String(file.type || '').toLowerCase();
+      const name = String(file.name || '').toLowerCase();
+      const isAllowedMime = !mime || /^image\/(jpeg|jpg|png|webp)$/i.test(mime);
+      const isAllowedExt = !name || /\.(jpg|jpeg|png|webp)$/i.test(name);
+      if ((mime && !isAllowedMime) || (!mime && !isAllowedExt)) {
+        reject(new Error('Format gambar tidak didukung. Pilih foto berformat JPG, PNG, atau WebP.'));
+        return;
+      }
+      if (file.size > 15 * 1024 * 1024) {
+        reject(new Error('Ukuran foto mentah melebihi 15 MB. Pilih foto dengan resolusi lebih kecil.'));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = function () {
+        reject(new Error('Gagal membaca berkas foto dari perangkat.'));
+      };
+      reader.onload = function (evt) {
+        const srcDataUrl = String((evt && evt.target && evt.target.result) || '');
+        if (!srcDataUrl) {
+          reject(new Error('Data gambar kosong atau tidak dapat dibaca.'));
+          return;
+        }
+        const img = new Image();
+        img.onerror = function () {
+          reject(new Error('Berkas yang dipilih bukan gambar valid atau rusak.'));
+        };
+        img.onload = function () {
+          try {
+            const natW = img.naturalWidth || img.width || 0;
+            const natH = img.naturalHeight || img.height || 0;
+            if (natW < 16 || natH < 16) {
+              reject(new Error('Dimensi foto terlalu kecil (minimal 16x16 piksel).'));
+              return;
+            }
+            const maxDim = 400;
+            const scale = Math.min(1, maxDim / Math.max(natW, natH));
+            const targetW = Math.max(1, Math.round(natW * scale));
+            const targetH = Math.max(1, Math.round(natH * scale));
+
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            // Isi latar putih agar PNG/WebP transparan tidak berubah menjadi hitam pada JPEG
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.imageSmoothingEnabled = true;
+            if ('imageSmoothingQuality' in ctx) {
+              ctx.imageSmoothingQuality = 'high';
+            }
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+
+            const qualitySteps = [0.84, 0.74, 0.64, 0.52, 0.42];
+            let chosenDataUrl = '';
+            let chosenBase64 = '';
+            let chosenBytes = 0;
+
+            for (let q = 0; q < qualitySteps.length; q++) {
+              const candidate = canvas.toDataURL('image/jpeg', qualitySteps[q]);
+              const b64 = candidate.indexOf(',') !== -1 ? candidate.split(',')[1] : '';
+              const approxBytes = Math.floor((b64.length * 3) / 4);
+              chosenDataUrl = candidate;
+              chosenBase64 = b64;
+              chosenBytes = approxBytes;
+              if (approxBytes <= 92000 && candidate.length < 94000) {
+                break;
+              }
+            }
+
+            if (!chosenBase64 || chosenBytes > 153600) {
+              reject(new Error('Hasil kompresi foto masih melebihi batas 150 KB. Gunakan foto lain yang lebih sederhana.'));
+              return;
+            }
+
+            resolve({
+              dataUrl: chosenDataUrl,
+              base64: chosenBase64,
+              mime: 'image/jpeg',
+              fileName: 'foto_profil.jpg',
+              width: targetW,
+              height: targetH,
+              sizeBytes: chosenBytes,
+              sizeKb: Math.max(1, Math.round(chosenBytes / 1024))
+            });
+          } catch (err) {
+            reject(new Error('Gagal memproses kompresi foto: ' + (err && err.message ? err.message : String(err))));
+          }
+        };
+        img.src = srcDataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
+  cropDataUrlForPdfPasfoto: function (dataUrl, targetW, targetH) {
+    const outW = targetW || 300;
+    const outH = targetH || 400;
+    return new Promise(function (resolve) {
+      if (!dataUrl || String(dataUrl).indexOf('data:image/') !== 0 || typeof Image === 'undefined' || typeof document === 'undefined') {
+        resolve('');
+        return;
+      }
+      const img = new Image();
+      let settled = false;
+      const finish = function (res) {
+        if (settled) return;
+        settled = true;
+        resolve(res || '');
+      };
+      const timer = setTimeout(function () { finish(dataUrl); }, 2500);
+      img.onerror = function () {
+        clearTimeout(timer);
+        finish('');
+      };
+      img.onload = function () {
+        clearTimeout(timer);
+        try {
+          const srcW = img.naturalWidth || img.width || outW;
+          const srcH = img.naturalHeight || img.height || outH;
+          const targetAspect = outW / outH;
+          const srcAspect = srcW / srcH;
+          let sx = 0;
+          let sy = 0;
+          let sw = srcW;
+          let sh = srcH;
+          if (srcAspect > targetAspect) {
+            sh = srcH;
+            sw = srcH * targetAspect;
+            sx = (srcW - sw) / 2;
+          } else if (srcAspect < targetAspect) {
+            sw = srcW;
+            sh = srcW / targetAspect;
+            sy = (srcH - sh) * 0.20;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = outW;
+          canvas.height = outH;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, outW, outH);
+          ctx.imageSmoothingEnabled = true;
+          if ('imageSmoothingQuality' in ctx) {
+            ctx.imageSmoothingQuality = 'high';
+          }
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+          finish(canvas.toDataURL('image/jpeg', 0.88));
+        } catch (e) {
+          finish(dataUrl);
+        }
+      };
+      img.src = dataUrl;
+    });
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.extractAsnInitials = extractAsnInitials;
+  window.filterBiodataCustomEntries = filterBiodataCustomEntries;
+  window.AsnPhotoManager = AsnPhotoManager;
+}
 
 function unpackCompactAsnData(compact) {
   if (!compact || !Array.isArray(compact.rows)) return [];
@@ -479,6 +966,7 @@ function unpackCompactAsnData(compact) {
     for (let c = 0; c < customLen; c++) {
       obj.custom_fields[customKeys[c]] = r[baseLen + c] !== undefined && r[baseLen + c] !== null ? r[baseLen + c] : '';
     }
+    obj.foto_file_id = String((obj.custom_fields && obj.custom_fields.foto_file_id) || '').trim();
     if (canMigrateBox && obj.tipe_box) {
       obj.tipe_box = BknRulesEngine.migrateLegacyTipeBoxLabel(obj.tipe_box);
     }
@@ -559,6 +1047,7 @@ function loadAllApplicationData(isSilentRestore) {
 
 function switchToLoginScreen() {
   hideLoading();
+  if (typeof AsnPhotoManager !== 'undefined') AsnPhotoManager.clearAll();
   $('body').removeClass('sidebar-mobile-open');
   $('#app-section').addClass('d-none');
   $('#operator-maintenance-section').addClass('d-none');

@@ -105,21 +105,34 @@ function initDashboardSearch() {
     }
   });
 
-  $('#btn-dash-modal-edit-asn').on('click', function () {
-    if (currentDashProfileAsn) {
-      $('#modalDashboardAsnProfile').modal('hide');
-      // Trigger edit modal
-      $('#modalAsnTitle').text('Perbarui Data ASN');
-      $('#asn-id').val(currentDashProfileAsn.id_record);
-      $('#asn-nip').val(currentDashProfileAsn.nip).prop('readonly', false);
-      updateNipFeedback(currentDashProfileAsn.nip);
-      $('#asn-nama').val(currentDashProfileAsn.nama);
-      $('#asn-jabatan').val(currentDashProfileAsn.jabatan);
-      $('#asn-tgl-cpns').val(currentDashProfileAsn.tgl_sk_cpns || '');
-      $('#asn-tgl-pns').val(currentDashProfileAsn.tgl_sk_pns || '');
-      populateFormDropdowns(currentDashProfileAsn);
-      new bootstrap.Modal(document.getElementById('modalAsn')).show();
+  const openEditFromDashProfile = function (focusPhotoPicker) {
+    if (!currentDashProfileAsn) return;
+    $('#modalDashboardAsnProfile').modal('hide');
+    $('#modalAsnTitle').text('Perbarui Data ASN');
+    $('#asn-id').val(currentDashProfileAsn.id_record);
+    $('#asn-nip').val(currentDashProfileAsn.nip).prop('readonly', false);
+    updateNipFeedback(currentDashProfileAsn.nip);
+    $('#asn-nama').val(currentDashProfileAsn.nama);
+    $('#asn-jabatan').val(currentDashProfileAsn.jabatan);
+    $('#asn-tgl-cpns').val(currentDashProfileAsn.tgl_sk_cpns || '');
+    $('#asn-tgl-pns').val(currentDashProfileAsn.tgl_sk_pns || '');
+    populateFormDropdowns(currentDashProfileAsn);
+    const modalEl = document.getElementById('modalAsn');
+    const modalInst = new bootstrap.Modal(modalEl);
+    if (focusPhotoPicker) {
+      $(modalEl).one('shown.bs.modal', function () {
+        $('#btn-asn-photo-pick').trigger('focus');
+      });
     }
+    modalInst.show();
+  };
+
+  $('#btn-dash-modal-edit-asn').on('click', function () {
+    openEditFromDashProfile(false);
+  });
+
+  $('#btn-dash-modal-photo').on('click', function () {
+    openEditFromDashProfile(true);
   });
 }
 
@@ -172,20 +185,19 @@ function renderDashboardSearchResults(query) {
       ? '<span class="badge bg-success-subtle text-success border border-success-subtle font-monospace py-0">PPPK</span>'
       : '<span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace py-0">PNS</span>';
 
-    const genderIcon = anatomy.genderCode === '1' 
-      ? '<i class="bi bi-gender-male text-primary" title="Pria"></i>' 
+    const genderIcon = String(anatomy.genderCode) === '1'
+      ? '<i class="bi bi-gender-male text-primary" title="Pria"></i>'
       : '<i class="bi bi-gender-female text-danger" title="Wanita"></i>';
 
-    // Avatar initial
-    const initials = (item.nama || 'A').split(' ').map(n => n.charAt(0)).filter(Boolean).slice(0, 2).join('').toUpperCase();
+    const avatarHtml = (typeof AsnPhotoManager !== 'undefined')
+      ? AsnPhotoManager.renderAvatarHtml(item, 'md')
+      : '<span class="asn-avatar asn-avatar-md"><span class="asn-avatar-initials">' + esc(extractAsnInitials(item.nama)) + '</span></span>';
 
     html += `
       <a href="javascript:void(0)" class="list-group-item list-group-item-action p-2 px-3 dash-search-item" data-nip="${esc(item.nip)}">
         <div class="d-flex align-items-center justify-content-between">
           <div class="d-flex align-items-center gap-2 text-truncate">
-            <div class="rounded-circle bg-primary bg-opacity-10 text-primary fw-bold d-flex align-items-center justify-content-center" style="width: 36px; height: 36px; min-width: 36px; font-size: 0.85rem;">
-              ${initials}
-            </div>
+            ${avatarHtml}
             <div class="text-truncate">
               <div class="fw-semibold text-dark small text-truncate">
                 ${esc(item.nama)} ${genderIcon}
@@ -206,6 +218,9 @@ function renderDashboardSearchResults(query) {
 
   resultsList.html(html);
   resultsContainer.removeClass('d-none');
+  if (typeof AsnPhotoManager !== 'undefined') {
+    AsnPhotoManager.hydrateVisibleAvatars(resultsList[0]);
+  }
 }
 
 /**
@@ -220,9 +235,16 @@ function openDashboardAsnProfileModal(item) {
   const isPppk = st.includes('PPPK');
   const mkg = calculateMasaKerja(item);
 
-  // Inisial avatar
-  const initials = (item.nama || 'A').split(' ').map(n => n.charAt(0)).filter(Boolean).slice(0, 2).join('').toUpperCase();
-  $('#dash-modal-avatar').text(initials);
+  // Avatar foto atau inisial pada Modal Profil Cepat
+  const modalAvatarHtml = (typeof AsnPhotoManager !== 'undefined')
+    ? AsnPhotoManager.renderAvatarHtml(item, 'lg')
+    : '<span id="dash-modal-avatar" class="asn-avatar asn-avatar-lg shadow-sm"><span class="asn-avatar-initials">' + esc(extractAsnInitials(item.nama)) + '</span></span>';
+  const avatarHost = $('#dash-modal-avatar-host');
+  if (avatarHost.length) {
+    avatarHost.html(modalAvatarHtml);
+  } else {
+    $('#dash-modal-avatar').text(extractAsnInitials(item.nama));
+  }
 
   // Header modal
   $('#dash-modal-nama').text(item.nama || '-');
@@ -323,11 +345,15 @@ function openDashboardAsnProfileModal(item) {
     alertBox.addClass('d-none');
   }
 
-  // Role check for edit button
+  // Role check for edit & photo management buttons
   if (AppState.user && (AppState.user.role === 'admin' || AppState.user.role === 'operator_opd')) {
-    $('#btn-dash-modal-edit-asn').removeClass('d-none');
+    $('#btn-dash-modal-edit-asn, #btn-dash-modal-photo').removeClass('d-none');
   } else {
-    $('#btn-dash-modal-edit-asn').addClass('d-none');
+    $('#btn-dash-modal-edit-asn, #btn-dash-modal-photo').addClass('d-none');
+  }
+
+  if (typeof AsnPhotoManager !== 'undefined') {
+    AsnPhotoManager.hydrateVisibleAvatars(document.getElementById('modalDashboardAsnProfile'));
   }
 
   // Show modal

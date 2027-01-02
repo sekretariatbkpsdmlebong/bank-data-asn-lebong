@@ -1064,6 +1064,7 @@
                   <option value="HAPUS_ASN">HAPUS_ASN (Hapus Satuan)</option>
                   <option value="HAPUS_MASSAL_ASN">HAPUS_MASSAL_ASN (Hapus Banyak)</option>
                   <option value="IMPOR_MASSAL_ASN">IMPOR_MASSAL_ASN (Impor Excel)</option>
+                  <option value="FOTO_ASN">FOTO_ASN (Unggah / Ganti / Hapus Foto)</option>
                   <option value="KELOLA_MASTER">KELOLA_MASTER (Opsi Master)</option>
                   <option value="KATEGORI_MASTER">KATEGORI_MASTER (Kartu Kustom)</option>
                   <option value="PENGGUNA">PENGGUNA (Manajemen Akun)</option>
@@ -1247,6 +1248,30 @@
         <form id="form-asn">
           <div class="modal-body p-4">
             <input type="hidden" id="asn-id">
+            <div class="asn-photo-editor-bar mb-3 pb-3 border-bottom" id="asn-photo-editor-wrap">
+              <div class="asn-photo-preview-frame" id="asn-photo-preview-box">
+                <span class="asn-photo-preview-initials" id="asn-photo-preview-initials" aria-hidden="true">ASN</span>
+                <img id="asn-photo-preview-img" class="asn-photo-preview-img d-none" alt="Pratinjau foto profil pegawai" width="76" height="76">
+              </div>
+              <div class="asn-photo-editor-meta">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  <label for="asn-photo-input" class="form-label small fw-bold mb-0">Foto Profil Pegawai</label>
+                  <span class="badge asn-photo-opt-badge rounded-pill" id="asn-photo-state-badge">Opsional</span>
+                </div>
+                <input type="file" id="asn-photo-input" class="visually-hidden" accept="image/*">
+                <div class="asn-photo-actions d-flex flex-wrap gap-2 my-1">
+                  <button type="button" class="btn btn-outline-primary btn-sm fw-semibold asn-photo-btn" id="btn-asn-photo-pick">
+                    <i class="bi bi-camera me-1" aria-hidden="true"></i><span id="lbl-asn-photo-pick">Pilih Foto</span>
+                  </button>
+                  <button type="button" class="btn btn-outline-danger btn-sm fw-semibold asn-photo-btn d-none" id="btn-asn-photo-remove">
+                    <i class="bi bi-trash3 me-1" aria-hidden="true"></i><span>Hapus Foto</span>
+                  </button>
+                </div>
+                <div id="asn-photo-feedback" class="small" style="color: var(--ink-secondary); font-size: 0.76rem;" role="status" aria-live="polite">
+                  Format JPG, PNG, atau WebP. Otomatis dikompresi maks. 400x400 px (&lt; 150 KB) dan hanya tampil di sistem internal.
+                </div>
+              </div>
+            </div>
             <div class="row g-3">
               <div class="col-md-6">
                 <label for="asn-nip" class="form-label small fw-semibold">NIP (18 Digit Angka) <span
@@ -2099,10 +2124,12 @@
           <div class="card border-0 shadow-sm mb-3">
             <div class="card-body p-3">
               <div class="d-flex align-items-center gap-3">
-                <div id="dash-modal-avatar" class="rounded-circle fw-bold d-flex align-items-center justify-content-center shadow-sm" style="width: 56px; height: 56px; font-size: 1.3rem; background-color: var(--accent-primary); color: var(--primary-foreground);">
-                  ASN
+                <div id="dash-modal-avatar-host" class="flex-shrink-0">
+                  <span id="dash-modal-avatar" class="asn-avatar asn-avatar-lg shadow-sm">
+                    <span class="asn-avatar-initials">ASN</span>
+                  </span>
                 </div>
-                <div class="flex-grow-1">
+                <div class="flex-grow-1 min-w-0">
                   <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                     <h3 class="h5 fw-bold text-dark mb-0" id="dash-modal-nama">-</h3>
                     <span class="badge bg-primary rounded-pill px-2" id="dash-modal-jenis">-</span>
@@ -2192,8 +2219,11 @@
             <button type="button" class="btn btn-danger btn-sm fw-semibold" id="btn-dash-modal-print-pdf">
               <i class="bi bi-printer-fill me-1"></i> Cetak PDF 1 Lembar
             </button>
-            <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark admin-only d-none" id="btn-dash-modal-edit-asn">
-              <i class="bi bi-pencil-square me-1"></i> Edit Data
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold editor-only d-none" id="btn-dash-modal-photo">
+              <i class="bi bi-camera me-1" aria-hidden="true"></i> Kelola Foto
+            </button>
+            <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark editor-only d-none" id="btn-dash-modal-edit-asn">
+              <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Edit Data
             </button>
           </div>
         </div>

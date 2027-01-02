@@ -290,6 +290,9 @@ function populateFormDropdowns(existingItem = null) {
   if (typeof updateRealtimeMkgDisplay === 'function') {
     updateRealtimeMkgDisplay();
   }
+  if (typeof window !== 'undefined' && typeof window.initAsnModalPhotoState === 'function') {
+    window.initAsnModalPhotoState(existingItem);
+  }
 }
 
 function updateBulkDeleteState() {
@@ -394,7 +397,13 @@ function renderAsnTable() {
     {
       data: 'nama',
       className: 'fw-semibold',
-      render: function (val, type) { return type === 'display' ? esc(val) : String(val || ''); }
+      render: function (val, type, item) {
+        if (type !== 'display') return String(val || '');
+        const avatarHtml = (typeof AsnPhotoManager !== 'undefined')
+          ? AsnPhotoManager.renderAvatarHtml(item, 'sm')
+          : '';
+        return '<div class="d-flex align-items-center gap-2">' + avatarHtml + '<span>' + esc(val) + '</span></div>';
+      }
     },
     {
       data: 'jabatan',
@@ -510,6 +519,9 @@ function renderAsnTable() {
     drawCallback: function () {
       $('#cb-select-all-asn').prop('checked', false);
       updateBulkDeleteState();
+      if (typeof AsnPhotoManager !== 'undefined') {
+        AsnPhotoManager.hydrateVisibleAvatars(document.getElementById('table-asn'));
+      }
     },
     language: {
       search: 'Cari Nama / NIP:',
@@ -906,6 +918,14 @@ async function generateAsnResumePdf(item) {
       : window.location.origin + window.location.pathname + '?biodata=' + encodeURIComponent(docId);
     const qrPngDataUrl = await buildQrWithLogoDataUrl(qrTargetUrl, logoBase64);
 
+    let pasfotoJpegUri = '';
+    if (typeof AsnPhotoManager !== 'undefined') {
+      const rawPhotoUri = await AsnPhotoManager.ensurePhotoByItem(item);
+      if (rawPhotoUri && rawPhotoUri.indexOf('data:image/') === 0) {
+        pasfotoJpegUri = await AsnPhotoManager.cropDataUrlForPdfPasfoto(rawPhotoUri, 300, 400);
+      }
+    }
+
     // 1. KOP SURAT RESMI PEMKAB LEBONG
     let hasLogo = false;
     if (logoBase64 && logoBase64.startsWith('data:image')) {
@@ -970,26 +990,90 @@ async function generateAsnResumePdf(item) {
       formattedNip = item.nip.substring(0, 8) + ' ' + item.nip.substring(8, 14) + ' ' + item.nip.substring(14, 15) + ' ' + item.nip.substring(15, 18);
     }
 
-    // 3. TABEL STRUKTUR BIODATA LENGKAP
-    const tableData = [
-      [{ content: 'I. IDENTITAS PRIBADI PEGAWAI', colSpan: 4, styles: { fillColor: [241, 245, 249], fontStyle: 'bold', textColor: [30, 41, 59] } }],
+    // 3A. BAGIAN I IDENTITAS PRIBADI (KIRI 150 MM) + BINGKAI PASFOTO 3x4 (KANAN 28x36 MM)
+    const identityTableData = [
+      [{ content: 'I. IDENTITAS PRIBADI PEGAWAI', colSpan: 2, styles: { fillColor: [241, 245, 249], fontStyle: 'bold', textColor: [30, 41, 59] } }],
       [
         { content: 'Nomor Induk Pegawai (NIP)', styles: { fontStyle: 'bold' } },
-        { content: formattedNip + ' (' + (anatomy.jenisAsn || 'ASN') + ')' },
+        { content: formattedNip + ' (' + (anatomy.jenisAsn || 'ASN') + ')' }
+      ],
+      [
+        { content: 'Nama Lengkap (dan Gelar)', styles: { fontStyle: 'bold' } },
+        { content: item.nama || '-', styles: { fontStyle: 'bold' } }
+      ],
+      [
         { content: 'Jenis Kelamin', styles: { fontStyle: 'bold' } },
         { content: anatomy.gender + ' (Digit 15: ' + anatomy.genderCode + ')' }
       ],
       [
-        { content: 'Nama Lengkap (dan Gelar)', styles: { fontStyle: 'bold' } },
-        { content: item.nama || '-', styles: { fontStyle: 'bold' } },
         { content: 'Tanggal Lahir / Usia', styles: { fontStyle: 'bold' } },
         { content: (anatomy.tglLahir || '-') + ' (' + ageText + ')' }
       ],
       [
         { content: 'Pendidikan / Ijazah Terakhir', styles: { fontStyle: 'bold' } },
-        { content: item.pendidikan || '-', colSpan: 3 }
-      ],
+        { content: item.pendidikan || '-' }
+      ]
+    ];
 
+    doc.autoTable({
+      startY: 44,
+      margin: { left: 14 },
+      tableWidth: 150,
+      body: identityTableData,
+      theme: 'grid',
+      styles: { fontSize: 8, cellPadding: 1.8, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
+      columnStyles: {
+        0: { cellWidth: 46, fillColor: [248, 250, 252] },
+        1: { cellWidth: 104 }
+      }
+    });
+
+    const sec1EndY = doc.lastAutoTable.finalY;
+
+    // Bingkai Pasfoto 3x4 (x=168, y=44, w=28, h=36)
+    const photoBoxX = 168;
+    const photoBoxY = 44;
+    const photoBoxW = 28;
+    const photoBoxH = 36;
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(203, 213, 225);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(photoBoxX, photoBoxY, photoBoxW, photoBoxH, 1.2, 1.2, 'FD');
+
+    let photoDrawn = false;
+    if (pasfotoJpegUri && pasfotoJpegUri.indexOf('data:image/') === 0) {
+      try {
+        const pFmt = pasfotoJpegUri.indexOf('image/png') !== -1 ? 'PNG' : 'JPEG';
+        doc.addImage(pasfotoJpegUri, pFmt, photoBoxX + 1, photoBoxY + 1, photoBoxW - 2, photoBoxH - 2);
+        photoDrawn = true;
+      } catch (e) {
+        photoDrawn = false;
+      }
+    }
+
+    if (!photoDrawn) {
+      const monoCx = photoBoxX + photoBoxW / 2;
+      const monoCy = photoBoxY + 14.5;
+      const monoInitials = typeof extractAsnInitials === 'function'
+        ? extractAsnInitials(item.nama)
+        : 'ASN';
+      doc.setFillColor(217, 236, 232);
+      doc.setDrawColor(15, 118, 110);
+      doc.setLineWidth(0.3);
+      doc.circle(monoCx, monoCy, 8.2, 'FD');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(11, 70, 65);
+      doc.text(monoInitials, monoCx, monoCy + 1.3, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Pasfoto 3x4', monoCx, photoBoxY + 28.5, { align: 'center' });
+      doc.text('(Opsional)', monoCx, photoBoxY + 32, { align: 'center' });
+    }
+
+    // 3B. TABEL BAGIAN II, III, & IV (LEBAR PENUH 182 MM)
+    const tableData = [
       [{ content: 'II. STATUS KEPEGAWAIAN & UNIT KERJA', colSpan: 4, styles: { fillColor: [241, 245, 249], fontStyle: 'bold', textColor: [30, 41, 59] } }],
       [
         { content: 'Status Pegawai', styles: { fontStyle: 'bold' } },
@@ -1029,9 +1113,11 @@ async function generateAsnResumePdf(item) {
       ]
     ];
 
-    // Kategori Kustom (jika ada)
+    // Kategori Kustom non-teknis (mengecualikan foto_file_id dan kolom teknis BKN)
     const cf = item.custom_fields || {};
-    const customEntries = Object.entries(cf).filter(e => e[1] && e[1] !== '-');
+    const customEntries = typeof filterBiodataCustomEntries === 'function'
+      ? filterBiodataCustomEntries(cf)
+      : Object.entries(cf).filter(e => e[0] !== 'foto_file_id' && e[1] && e[1] !== '-');
     if (customEntries.length > 0) {
       tableData.push([{ content: 'IV. INFORMASI ADMINISTRASI KHUSUS', colSpan: 4, styles: { fillColor: [241, 245, 249], fontStyle: 'bold', textColor: [30, 41, 59] } }]);
 
@@ -1060,8 +1146,9 @@ async function generateAsnResumePdf(item) {
       }
     }
 
+    const sec2StartY = Math.max(sec1EndY, photoBoxY + photoBoxH) + 2.5;
     doc.autoTable({
-      startY: 44,
+      startY: sec2StartY,
       body: tableData,
       theme: 'grid',
       styles: { fontSize: 8, cellPadding: 1.8, textColor: [30, 41, 59], lineColor: [203, 213, 225], lineWidth: 0.2 },
