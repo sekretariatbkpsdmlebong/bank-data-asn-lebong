@@ -19,6 +19,10 @@
 </head>
 
 <body class="public-page-body">
+  <div id="network-status-banner" class="network-status-banner is-offline d-none" role="alert" aria-live="assertive">
+    <i class="bi bi-wifi-off flex-shrink-0" aria-hidden="true"></i>
+    <span id="network-status-text">Koneksi internet perangkat terputus. Isian formulir Anda tetap aman di layar.</span>
+  </div>
   <a href="#main-content" class="skip-to-main">Lewati ke konten utama</a>
 
   <header class="public-topbar">
@@ -160,7 +164,7 @@
         <div class="spinner-border spinner-border-sm flex-shrink-0" style="color: var(--pub-teal);" aria-hidden="true"></div>
         <div>
           <div class="fw-bold small">Memverifikasi NIP dan menghitung proyeksi layanan...</div>
-          <div class="small" style="color: var(--pub-ink-muted);">Mohon tunggu sebentar, sedang terhubung ke server BKPSDM Kabupaten Lebong.</div>
+          <div class="small" id="public-loading-subtext" style="color: var(--pub-ink-muted);">Mohon tunggu sebentar, sedang terhubung ke server BKPSDM Kabupaten Lebong.</div>
         </div>
       </div>
     </section>
@@ -172,9 +176,15 @@
         <div>
           <h2 class="h6 fw-bold mb-1" id="public-error-title">Pencarian Belum Berhasil</h2>
           <p class="small mb-2" id="public-error-message">-</p>
-          <p class="small mb-0" style="color: var(--pub-ink-muted);">
+          <p class="small mb-2" style="color: var(--pub-ink-muted);">
             Periksa kembali 18 digit NIP dan Tanggal Lahir Anda. Apabila data pegawai baru belum terdaftar, silakan hubungi Operator Kepegawaian pada OPD masing-masing.
           </p>
+          <div class="mt-2">
+            <button type="button" id="btn-public-retry-lookup" class="btn-public-submit d-none" style="min-height: 44px;">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+              <span>Coba Lagi</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>

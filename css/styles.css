@@ -2833,9 +2833,185 @@
   .gov-metric-btn,
   #btn-open-mutasi,
   #btn-bulk-verify,
-  #btn-op-quick-mutasi {
+  #btn-op-quick-mutasi,
+  #btn-open-official-reports,
+  #btn-op-quick-reports {
     width: 100%;
     justify-content: center;
     min-height: 44px;
   }
+}
+
+/* ===== PAKET PRIORITAS MENENGAH: STABILITAS JARINGAN, LAPORAN RESMI & RESET SANDI ===== */
+.network-status-banner {
+  position: sticky;
+  top: 0;
+  z-index: 1080;
+  width: 100%;
+  padding: 0.6rem 1rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  text-align: center;
+  border-bottom: 2px solid transparent;
+}
+
+.network-status-banner.is-offline {
+  background-color: #fee2e2;
+  color: #7f1d1d;
+  border-bottom-color: #dc2626;
+}
+
+.network-status-banner.is-online {
+  background-color: #dcfce7;
+  color: #14532d;
+  border-bottom-color: #16a34a;
+}
+
+[data-bs-theme="dark"] .network-status-banner.is-offline,
+.dark .network-status-banner.is-offline {
+  background-color: #3b1111;
+  color: #fecaca;
+  border-bottom-color: #f87171;
+}
+
+[data-bs-theme="dark"] .network-status-banner.is-online,
+.dark .network-status-banner.is-online {
+  background-color: #0d3321;
+  color: #86efac;
+  border-bottom-color: #4ade80;
+}
+
+.cold-start-hint {
+  background-color: #ffffff;
+  color: #0c1f1a;
+  border: 1px solid rgba(15, 92, 86, 0.28);
+  border-radius: 10px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  max-width: 440px;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(15, 36, 31, 0.12);
+}
+
+[data-bs-theme="dark"] .cold-start-hint,
+.dark .cold-start-hint {
+  background-color: #101b18;
+  color: #99f6e4;
+  border-color: rgba(94, 234, 212, 0.35);
+}
+
+.login-slow-hint {
+  background-color: #f1f5f9;
+  color: #0c1f1a;
+  border: 1px solid rgba(15, 92, 86, 0.25);
+  border-radius: 8px;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+[data-bs-theme="dark"] .login-slow-hint,
+.dark .login-slow-hint {
+  background-color: #13221e;
+  color: #99f6e4;
+  border-color: rgba(94, 234, 212, 0.32);
+}
+
+.report-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 575.98px) {
+  .report-type-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.report-type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-height: 44px;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1.5px solid rgba(15, 36, 31, 0.18);
+  background-color: #f8faf9;
+  color: #0c1f1a;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.report-type-card:hover,
+.report-type-card:focus-visible {
+  border-color: #0f5c56;
+  outline: 2px solid rgba(15, 92, 86, 0.25);
+  outline-offset: 2px;
+}
+
+.report-type-card.is-active {
+  background-color: #d9ece8;
+  color: #0b4641;
+  border-color: #0f5c56;
+}
+
+.report-type-sub {
+  font-size: 0.76rem;
+  color: #3c524b;
+}
+
+.report-type-card.is-active .report-type-sub {
+  color: #0b4641;
+}
+
+[data-bs-theme="dark"] .report-type-card,
+.dark .report-type-card {
+  background-color: #14221e;
+  color: #f0fdf9;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+[data-bs-theme="dark"] .report-type-card.is-active,
+.dark .report-type-card.is-active {
+  background-color: #0d332c;
+  color: #99f6e4;
+  border-color: #2dd4bf;
+}
+
+[data-bs-theme="dark"] .report-type-sub,
+.dark .report-type-sub {
+  color: #b2c5be;
+}
+
+[data-bs-theme="dark"] .report-type-card.is-active .report-type-sub,
+.dark .report-type-card.is-active .report-type-sub {
+  color: #ccfbf1;
+}
+
+.temp-pwd-box {
+  background-color: #f1f5f9;
+  color: #0c1f1a;
+  border: 1.5px dashed #0f5c56;
+  border-radius: 10px;
+  padding: 0.75rem 1rem;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  user-select: all;
+}
+
+[data-bs-theme="dark"] .temp-pwd-box,
+.dark .temp-pwd-box {
+  background-color: #0c1916;
+  color: #99f6e4;
+  border-color: #2dd4bf;
 }

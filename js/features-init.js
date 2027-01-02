@@ -768,6 +768,9 @@ function renderUsersManagementTable() {
     const statusBadge = u.status_aktif.toLowerCase() === 'aktif'
       ? '<span class="badge bg-success-subtle text-success border border-success-subtle">Aktif</span>'
       : '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Nonaktif</span>';
+    const mustChangeBadge = u.must_change_password
+      ? '<div class="mt-1"><span class="badge badge-verif badge-verif-pending"><i class="bi bi-key-fill me-1" aria-hidden="true"></i>Wajib Ganti Sandi</span></div>'
+      : '';
 
     html += `
       <tr>
@@ -778,13 +781,16 @@ function renderUsersManagementTable() {
         </td>
         <td>${esc(u.nama_lengkap)}</td>
         <td>${roleBadge}</td>
-        <td>${statusBadge}</td>
+        <td>${statusBadge}${mustChangeBadge}</td>
         <td class="text-center">
-          <div class="d-inline-flex gap-1">
-            <button class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-user" data-id="${esc(u.id_user)}" title="Edit / Reset Password">
-              <i class="bi bi-pencil-square"></i> Edit / Sandi
+          <div class="d-inline-flex flex-wrap justify-content-center gap-1">
+            <button class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-user" data-id="${esc(u.id_user)}" title="Edit Akun &amp; Sandi">
+              <i class="bi bi-pencil-square"></i> Edit
             </button>
             ${!isSelf ? `
+              <button class="btn btn-outline-warning btn-sm py-0 px-2 text-dark btn-reset-temp-pwd" data-id="${esc(u.id_user)}" title="Reset Sandi Sementara 1-Klik">
+                <i class="bi bi-key-fill"></i> Reset Sandi
+              </button>
               <button class="btn btn-outline-danger btn-sm py-0 px-2 btn-delete-user" data-id="${esc(u.id_user)}" title="Hapus Akun">
                 <i class="bi bi-trash"></i>
               </button>
@@ -1600,6 +1606,10 @@ $(document).ready(function () {
     loadAllApplicationData(true);
   }
 
+  if (typeof window !== 'undefined' && window.GasNetworkMonitor && !window.GasNetworkMonitor.isOnline()) {
+    if (typeof window.renderSpaNetworkBanner === 'function') window.renderSpaNetworkBanner(false);
+  }
+
   // 5. Login Submit
   $('#login-form').on('submit', function (e) {
     e.preventDefault();
@@ -1608,9 +1618,11 @@ $(document).ready(function () {
 
     const btn = $('#btn-login');
     btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Memverifikasi...');
+    $('#login-slow-hint').addClass('d-none');
 
     google.script.run
       .withSuccessHandler(function (res) {
+        $('#login-slow-hint').addClass('d-none');
         btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
         if (!res.success) {
           if (res.code === 'SERVICE_DISABLED') {
@@ -1632,9 +1644,17 @@ $(document).ready(function () {
         AppState.user = res.user;
         SafeStore.set('ASN_TOKEN', res.token);
         $('#login-password').val('');
+
+        if (res.enforcedPasswordReset) {
+          if (typeof window.openEnforcedPasswordModal === 'function') {
+            window.openEnforcedPasswordModal(password);
+          }
+          return;
+        }
+
         loadAllApplicationData(false);
 
-        // SEC-12: Peringatan & paksaan ganti password bawaan saat login awal
+        // SEC-12: Peringatan & anjuran ganti password bawaan saat login awal
         if (res.mustChangePassword) {
           setTimeout(() => {
             Swal.fire({
@@ -1651,7 +1671,25 @@ $(document).ready(function () {
         }
       })
       .withFailureHandler(function (err) {
+        $('#login-slow-hint').addClass('d-none');
         btn.prop('disabled', false).html('<i class="bi bi-box-arrow-in-right me-1"></i> Masuk ke Sistem');
+        if (err && err.isNetworkError) {
+          Swal.fire({
+            icon: 'warning',
+            title: err.code === 'NETWORK_OFFLINE' ? 'Koneksi Internet Terputus' : 'Gangguan Koneksi ke Server',
+            text: err.message || 'Gagal menghubungi server BKPSDM. Isian username dan sandi Anda tetap dipertahankan.',
+            showCancelButton: typeof err.retryAction === 'function',
+            confirmButtonColor: getSwalTone('primary'),
+            confirmButtonText: typeof err.retryAction === 'function' ? '<i class="bi bi-arrow-clockwise me-1"></i> Coba Lagi' : 'Tutup',
+            cancelButtonText: 'Tutup'
+          }).then(function (r) {
+            if (r.isConfirmed && typeof err.retryAction === 'function') {
+              btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Mencoba Ulang...');
+              err.retryAction();
+            }
+          });
+          return;
+        }
         Swal.fire('Kesalahan Sistem', err.message, 'error');
       })
       .loginUser(username, password);
@@ -2558,10 +2596,52 @@ $(document).ready(function () {
     });
   });
 
-  // 11. Ganti Password Mandiri (Semua Pengguna)
-  $('#btn-change-pwd').on('click', function () {
+  // 11. Ganti Password Mandiri & Mode Wajib Ganti Sandi (Semua Pengguna)
+  function setOwnPasswordModalEnforced(isEnforced) {
+    AppState.enforcedPasswordChange = Boolean(isEnforced);
+    $('#own-pwd-enforced-banner').toggleClass('d-none', !isEnforced);
+    $('#btn-own-pwd-logout').toggleClass('d-none', !isEnforced);
+    $('#btn-own-pwd-close-x, #btn-own-pwd-cancel').toggleClass('d-none', isEnforced);
+  }
+
+  function openEnforcedPasswordModal(prefillOldPwd) {
+    const modalEl = document.getElementById('modalOwnPassword');
+    if (!modalEl) return;
     $('#form-own-password')[0].reset();
-    new bootstrap.Modal(document.getElementById('modalOwnPassword')).show();
+    if (prefillOldPwd) $('#own-old-pwd').val(prefillOldPwd);
+    setOwnPasswordModalEnforced(true);
+    const existing = bootstrap.Modal.getInstance(modalEl);
+    if (existing) existing.dispose();
+    const modalInst = new bootstrap.Modal(modalEl, { backdrop: 'static', keyboard: false });
+    modalInst.show();
+    setTimeout(function () {
+      if (prefillOldPwd) $('#own-new-pwd').trigger('focus');
+      else $('#own-old-pwd').trigger('focus');
+    }, 150);
+  }
+  window.openEnforcedPasswordModal = openEnforcedPasswordModal;
+
+  $('#btn-change-pwd').on('click', function () {
+    const modalEl = document.getElementById('modalOwnPassword');
+    $('#form-own-password')[0].reset();
+    setOwnPasswordModalEnforced(false);
+    const existing = bootstrap.Modal.getInstance(modalEl);
+    if (existing) existing.dispose();
+    new bootstrap.Modal(modalEl, { backdrop: true, keyboard: true }).show();
+  });
+
+  $('#btn-own-pwd-logout').on('click', function () {
+    const tok = AppState.token;
+    setOwnPasswordModalEnforced(false);
+    const inst = bootstrap.Modal.getInstance(document.getElementById('modalOwnPassword'));
+    if (inst) inst.hide();
+    SafeStore.set('ASN_TOKEN', '');
+    AppState.token = null;
+    AppState.user = null;
+    switchToLoginScreen();
+    if (tok && typeof google !== 'undefined' && google.script && google.script.run) {
+      google.script.run.withFailureHandler(function () {}).logoutUser(tok);
+    }
   });
 
   $('#form-own-password').on('submit', function (e) {
@@ -2574,22 +2654,35 @@ $(document).ready(function () {
       Swal.fire('Konfirmasi Tidak Cocok', 'Ketikan konfirmasi password baru tidak sama.', 'warning');
       return;
     }
+    if (newPwd === oldPwd) {
+      Swal.fire('Kata Sandi Sama', 'Kata sandi baru wajib berbeda dari kata sandi saat ini/sementara.', 'warning');
+      return;
+    }
 
+    const wasEnforced = Boolean(AppState.enforcedPasswordChange);
     const btn = $('#btn-save-own-pwd');
     btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Memproses...');
 
     google.script.run
       .withSuccessHandler(function (res) {
-        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1"></i> Perbarui Password');
+        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1" aria-hidden="true"></i> Perbarui Password');
         if (!res.success) {
           Swal.fire('Gagal', res.message, 'warning');
           return;
         }
-        bootstrap.Modal.getInstance(document.getElementById('modalOwnPassword')).hide();
-        Swal.fire('Berhasil', res.message, 'success');
+        setOwnPasswordModalEnforced(false);
+        const modalEl = document.getElementById('modalOwnPassword');
+        const inst = bootstrap.Modal.getInstance(modalEl);
+        if (inst) {
+          inst.hide();
+        }
+        Swal.fire({ icon: 'success', title: 'Sandi Diperbarui', text: res.message, timer: 1600, showConfirmButton: false });
+        if (wasEnforced) {
+          loadAllApplicationData(false);
+        }
       })
       .withFailureHandler(function (err) {
-        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1"></i> Perbarui Password');
+        btn.prop('disabled', false).html('<i class="bi bi-shield-check me-1" aria-hidden="true"></i> Perbarui Password');
         handleServerError(err);
       })
       .changeOwnPassword(AppState.token, oldPwd, newPwd);
@@ -2667,6 +2760,8 @@ $(document).ready(function () {
     $('#usr-password').prop('required', true);
     $('#usr-pwd-label').html('Password Awal <span class="text-danger">*</span>');
     $('#usr-pwd-hint').text('Wajib diisi minimal 6 karakter.');
+    $('#usr-must-change-wrap').removeClass('d-none');
+    $('#usr-must-change-pwd').prop('checked', false).prop('disabled', false);
     $('#modalUserTitle').text(preselectOpd ? 'Tugaskan Operator OPD Baru' : 'Tambah Pengguna Baru');
     new bootstrap.Modal(document.getElementById('modalUserAccount')).show();
   }
@@ -2688,14 +2783,105 @@ $(document).ready(function () {
     $('#usr-password').prop('required', false).val('');
     $('#usr-pwd-label').text('Reset Password (Opsional)');
     $('#usr-pwd-hint').text('Kosongkan jika tidak ingin mengubah password pengguna ini.');
+    $('#usr-must-change-wrap').toggleClass('d-none', isSelf);
+    $('#usr-must-change-pwd').prop('checked', !isSelf && Boolean(u.must_change_password)).prop('disabled', isSelf);
     $('#modalUserTitle').text('Edit Akun / Reset Password Pengguna');
     new bootstrap.Modal(document.getElementById('modalUserAccount')).show();
   }
+
+  $('#usr-password').on('input', function () {
+    const hasVal = String($(this).val() || '').length > 0;
+    const isSelf = AppState.user && ($('#usr-username').val().trim().toLowerCase() === AppState.user.username.toLowerCase());
+    if (hasVal && !isSelf) {
+      $('#usr-must-change-pwd').prop('checked', true);
+    }
+  });
 
   $('#btn-add-user').on('click', function () { openAddUserModal(''); });
 
   $('#tbody-users').on('click', '.btn-edit-user', function () {
     openEditUserModal($(this).data('id'));
+  });
+
+  $('#tbody-users').on('click', '.btn-reset-temp-pwd', function () {
+    const id = $(this).data('id');
+    const u = (AppState.usersList || []).find(item => item.id_user === id);
+    if (!u) return;
+
+    Swal.fire({
+      title: 'Reset Sandi Sementara?',
+      html: '<p class="small mb-2">Sistem akan membuat <strong>Kata Sandi Sementara</strong> baru untuk akun <code>@' + esc(u.username) + '</code> (' + esc(u.nama_lengkap) + ').</p>' +
+        '<p class="small text-muted mb-0">Sesi aktif lama akun tersebut akan langsung dicabut dan pengguna wajib membuat sandi baru saat masuk kembali.</p>',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: getSwalTone('primary'),
+      confirmButtonText: '<i class="bi bi-key-fill me-1"></i> Buat Sandi Sementara',
+      cancelButtonText: 'Batal'
+    }).then(function (r) {
+      if (!r.isConfirmed) return;
+      showLoading('Membuat kata sandi sementara...');
+      google.script.run
+        .withSuccessHandler(function (res) {
+          hideLoading();
+          if (!res || !res.success) {
+            Swal.fire('Gagal', (res && res.message) || 'Gagal mereset kata sandi.', 'warning');
+            return;
+          }
+          Swal.fire({
+            icon: 'success',
+            title: 'Sandi Sementara Siap Disalin',
+            html:
+              '<p class="small mb-2">Berikan sandi berikut kepada <strong>' + esc(res.nama_lengkap || res.username) + '</strong> (<code>@' + esc(res.username) + '</code>):</p>' +
+              '<div class="temp-pwd-box my-2" id="swal-temp-pwd-val">' + esc(res.tempPassword) + '</div>' +
+              '<div class="d-grid gap-2 mt-2">' +
+                '<button type="button" class="btn btn-outline-primary btn-sm fw-semibold btn-touch-44" id="btn-copy-temp-pwd">' +
+                  '<i class="bi bi-clipboard me-1"></i> Salin Sandi Sementara' +
+                '</button>' +
+              '</div>' +
+              '<p class="small text-danger fw-semibold mt-2 mb-0">Hanya ditampilkan 1 kali! Sandi ini tidak tersimpan plaintext di database maupun log.</p>',
+            confirmButtonText: 'Selesai',
+            confirmButtonColor: getSwalTone('primary'),
+            allowOutsideClick: false,
+            didOpen: function () {
+              const copyBtn = document.getElementById('btn-copy-temp-pwd');
+              if (!copyBtn) return;
+              copyBtn.addEventListener('click', function () {
+                const pwd = res.tempPassword || '';
+                const markCopied = function () {
+                  copyBtn.innerHTML = '<i class="bi bi-check-lg me-1"></i> Sandi Disalin ke Papan Klip';
+                  copyBtn.classList.remove('btn-outline-primary');
+                  copyBtn.classList.add('btn-success');
+                };
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                  navigator.clipboard.writeText(pwd).then(markCopied).catch(function () {
+                    const ta = document.createElement('textarea');
+                    ta.value = pwd;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); markCopied(); } catch (e) {}
+                    document.body.removeChild(ta);
+                  });
+                } else {
+                  const ta = document.createElement('textarea');
+                  ta.value = pwd;
+                  ta.style.position = 'fixed';
+                  ta.style.opacity = '0';
+                  document.body.appendChild(ta);
+                  ta.select();
+                  try { document.execCommand('copy'); markCopied(); } catch (e) {}
+                  document.body.removeChild(ta);
+                }
+              });
+            }
+          }).then(function () {
+            loadAllApplicationData(false);
+          });
+        })
+        .withFailureHandler(handleServerError)
+        .resetUserPasswordTemp(AppState.token, id);
+    });
   });
 
   $('#form-user-account').on('submit', function (e) {
@@ -2718,7 +2904,8 @@ $(document).ready(function () {
       opd_akses: selectedOpds.join(' || '),
       opd_list: selectedOpds,
       status_aktif: $('#usr-status').val(),
-      password: $('#usr-password').val()
+      password: $('#usr-password').val(),
+      must_change_password: $('#usr-must-change-pwd').is(':checked')
     };
 
     const btn = $('#btn-save-user');
@@ -3790,5 +3977,243 @@ $(document).ready(function () {
           maxActiveRows: r.value.maxActiveRows
         });
     });
+  });
+
+  // =========================================================================
+  // 19. PILAR 1 PRIORITAS MENENGAH: CONTROLLER LAPORAN NOMINATIF RESMI BKPSDM
+  // =========================================================================
+  let activeOfficialReportType = 'duk';
+
+  function getActiveSignatoryDefaults() {
+    const fallback = (typeof OfficialReports !== 'undefined' && OfficialReports.DEFAULT_SIGNATORY)
+      ? OfficialReports.DEFAULT_SIGNATORY
+      : {
+          kota: 'Tubei',
+          jabatan_baris: 'KEPALA BKPSDM KABUPATEN LEBONG',
+          nama_pejabat: 'A. ROPIK, S.Sos',
+          pangkat_pejabat: '',
+          nip_pejabat: '197905262011011001'
+        };
+    return Object.assign({}, fallback, AppState.reportSignatory || {});
+  }
+
+  function fillReportSignatoryInputs(sig) {
+    const s = sig || getActiveSignatoryDefaults();
+    $('#report-sig-kota').val(s.kota || 'Tubei');
+    $('#report-sig-jabatan').val(s.jabatan_baris || 'KEPALA BKPSDM KABUPATEN LEBONG');
+    $('#report-sig-nama').val(s.nama_pejabat || 'A. ROPIK, S.Sos');
+    $('#report-sig-pangkat').val(s.pangkat_pejabat || '');
+    $('#report-sig-nip').val(s.nip_pejabat || '197905262011011001');
+  }
+
+  function syncOfficialReportTypeCards() {
+    $('.report-type-card').each(function () {
+      const isAct = $(this).data('report-type') === activeOfficialReportType;
+      $(this).toggleClass('is-active', isAct).attr('aria-pressed', isAct ? 'true' : 'false');
+    });
+    $('.report-ctx-panel').addClass('d-none');
+    $('#report-opt-' + activeOfficialReportType).removeClass('d-none');
+  }
+
+  function buildOfficialReportSelection() {
+    if (typeof OfficialReports === 'undefined') {
+      return { dataset: [], scopeLabel: '-', periodLabel: '-' };
+    }
+    const selectedOpd = $('#report-scope-opd').val() || '';
+    const scopedRows = OfficialReports.filterAsnByReportScope(AppState.asnList || [], AppState.user, selectedOpd);
+    const isOp = AppState.user && AppState.user.role === 'operator_opd';
+    const opdList = isOp ? parseOpdAccessList(AppState.user.opd_list || AppState.user.opd_akses) : [];
+    const scopeLabel = selectedOpd
+      ? selectedOpd
+      : (isOp ? (opdList.join(', ') || 'Unit Kerja Binaan') : 'Seluruh OPD Pemerintah Kabupaten Lebong');
+
+    let dataset = [];
+    let periodLabel = '-';
+    if (activeOfficialReportType === 'duk') {
+      dataset = OfficialReports.buildDukDataset(scopedRows, {
+        includeCpns: $('#report-duk-include-cpns').is(':checked')
+      });
+      periodLabel = 'DUK PNS';
+    } else if (activeOfficialReportType === 'kgb') {
+      const yr = $('#report-kgb-year').val();
+      const mo = $('#report-kgb-month').val();
+      dataset = OfficialReports.buildKgbNominativeDataset(scopedRows, { year: yr, monthFilter: mo });
+      periodLabel = ($('#report-kgb-month option:selected').text() || 'Semua Bulan') + ' ' + yr;
+    } else if (activeOfficialReportType === 'kp') {
+      const yr = $('#report-kp-year').val();
+      const mo = $('#report-kp-month').val();
+      dataset = OfficialReports.buildKpNominativeDataset(scopedRows, { year: yr, monthFilter: mo });
+      periodLabel = ($('#report-kp-month option:selected').text() || 'Semua Periode') + ' ' + yr;
+    } else {
+      const sy = $('#report-bup-start-year').val();
+      const ey = $('#report-bup-end-year').val();
+      dataset = OfficialReports.buildBupNominativeDataset(scopedRows, { startYear: sy, endYear: ey });
+      periodLabel = sy === ey ? ('Tahun ' + sy) : (sy + ' s.d. ' + ey);
+    }
+
+    return { dataset: dataset, scopeLabel: scopeLabel, periodLabel: periodLabel };
+  }
+
+  function refreshOfficialReportPreview() {
+    const res = buildOfficialReportSelection();
+    const count = res.dataset.length;
+    const badge = $('#report-preview-badge');
+    if (count > 0) {
+      badge.text('Siap dicetak: ' + count + ' pegawai')
+        .removeClass('badge-verif-pending')
+        .addClass('badge-verif-verified');
+    } else {
+      badge.text('Tidak ada pegawai sesuai kriteria filter')
+        .removeClass('badge-verif-verified')
+        .addClass('badge-verif-pending');
+    }
+    return res;
+  }
+
+  function openOfficialReportsModal(defaultType) {
+    if (!AppState.user) return;
+    activeOfficialReportType = defaultType || 'duk';
+
+    // Isi dropdown tahun kontekstual
+    const curY = new Date().getFullYear();
+    let yrOpts = '';
+    for (let y = curY - 1; y <= curY + 5; y++) {
+      yrOpts += '<option value="' + y + '"' + (y === curY ? ' selected' : '') + '>' + y + '</option>';
+    }
+    $('#report-kgb-year, #report-kp-year').html(yrOpts);
+
+    let bupOpts = '';
+    for (let y = curY - 1; y <= curY + 10; y++) {
+      bupOpts += '<option value="' + y + '">' + y + '</option>';
+    }
+    $('#report-bup-start-year, #report-bup-end-year').html(bupOpts);
+    $('#report-bup-start-year').val(String(curY));
+    $('#report-bup-end-year').val(String(curY + 2));
+
+    // Isi dropdown cakupan OPD dengan penegakan RBAC
+    const isOp = AppState.user.role === 'operator_opd';
+    const opdScopeList = isOp ? parseOpdAccessList(AppState.user.opd_list || AppState.user.opd_akses) : [];
+    const allOpds = (AppState.master && Array.isArray(AppState.master.opd)) ? AppState.master.opd : [];
+    const sourceOpds = isOp ? opdScopeList : allOpds;
+
+    let opdHtml = '';
+    if (isOp && opdScopeList.length === 1) {
+      opdHtml = '<option value="' + esc(opdScopeList[0]) + '" selected>' + esc(opdScopeList[0]) + '</option>';
+      $('#report-scope-opd').html(opdHtml).prop('disabled', true);
+      $('#report-opd-lock-hint').removeClass('d-none');
+    } else {
+      opdHtml = '<option value="">' + (isOp ? 'Seluruh OPD Binaan (' + opdScopeList.length + ' Unit Kerja)' : 'Seluruh OPD Pemerintah Kabupaten Lebong') + '</option>';
+      sourceOpds.forEach(function (opd) {
+        opdHtml += '<option value="' + esc(opd) + '">' + esc(opd) + '</option>';
+      });
+      $('#report-scope-opd').html(opdHtml).prop('disabled', false);
+      $('#report-opd-lock-hint').toggleClass('d-none', !isOp);
+    }
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    $('#report-sig-date').val(todayIso);
+    fillReportSignatoryInputs(getActiveSignatoryDefaults());
+    syncOfficialReportTypeCards();
+    refreshOfficialReportPreview();
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalOfficialReport')).show();
+  }
+
+  $('#btn-open-official-reports, #btn-op-quick-reports, #btn-dash-open-reports').on('click', function () {
+    openOfficialReportsModal('duk');
+  });
+
+  $('.report-type-card').on('click', function () {
+    activeOfficialReportType = $(this).data('report-type') || 'duk';
+    syncOfficialReportTypeCards();
+    refreshOfficialReportPreview();
+  });
+
+  $('#report-scope-opd, #report-duk-include-cpns, #report-kgb-year, #report-kgb-month, #report-kp-year, #report-kp-month, #report-bup-start-year, #report-bup-end-year').on('change', function () {
+    if (this.id === 'report-bup-start-year' || this.id === 'report-bup-end-year') {
+      const s = parseInt($('#report-bup-start-year').val(), 10);
+      const e = parseInt($('#report-bup-end-year').val(), 10);
+      if (e < s) $('#report-bup-end-year').val(String(s));
+    }
+    refreshOfficialReportPreview();
+  });
+
+  $('#btn-report-reset-signatory').on('click', function () {
+    fillReportSignatoryInputs(getActiveSignatoryDefaults());
+  });
+
+  $('#btn-report-save-signatory').on('click', function () {
+    if (!AppState.user || AppState.user.role !== 'admin') return;
+    const payload = {
+      kota: $('#report-sig-kota').val().trim(),
+      jabatan_baris: $('#report-sig-jabatan').val().trim(),
+      nama_pejabat: $('#report-sig-nama').val().trim(),
+      pangkat_pejabat: $('#report-sig-pangkat').val().trim(),
+      nip_pejabat: $('#report-sig-nip').val().trim()
+    };
+    if (!payload.nama_pejabat || !payload.nip_pejabat) {
+      Swal.fire('Data Belum Lengkap', 'Nama pejabat dan NIP penanda tangan wajib diisi.', 'warning');
+      return;
+    }
+    showLoading('Menyimpan konfigurasi pejabat penanda tangan...');
+    google.script.run
+      .withSuccessHandler(function (res) {
+        hideLoading();
+        if (res && res.success) {
+          AppState.reportSignatory = res.reportSignatory || payload;
+          fillReportSignatoryInputs(AppState.reportSignatory);
+          Swal.fire({ icon: 'success', title: 'Tersimpan', text: res.message, timer: 1600, showConfirmButton: false });
+        } else {
+          Swal.fire('Gagal', (res && res.message) || 'Konfigurasi gagal disimpan.', 'warning');
+        }
+      })
+      .withFailureHandler(handleServerError)
+      .saveReportSignatoryConfig(AppState.token, payload);
+  });
+
+  $('#btn-generate-official-pdf').on('click', function () {
+    if (typeof OfficialReports === 'undefined') {
+      Swal.fire('Modul Belum Siap', 'Modul laporan resmi belum selesai dimuat.', 'error');
+      return;
+    }
+    const sel = refreshOfficialReportPreview();
+    if (!sel.dataset || sel.dataset.length === 0) {
+      Swal.fire('Data Kosong', 'Tidak ada pegawai yang memenuhi kriteria filter laporan ini.', 'info');
+      return;
+    }
+    const out = OfficialReports.generateOfficialReportPdf({
+      reportType: activeOfficialReportType,
+      orientation: $('#report-orientation').val() || 'landscape',
+      dataset: sel.dataset,
+      scopeLabel: sel.scopeLabel,
+      periodLabel: sel.periodLabel,
+      logoBase64: $('#server-logo-data').val() || '',
+      printDateIso: $('#report-sig-date').val() || new Date().toISOString().slice(0, 10),
+      signatory: {
+        kota: $('#report-sig-kota').val().trim(),
+        jabatan_baris: $('#report-sig-jabatan').val().trim(),
+        nama_pejabat: $('#report-sig-nama').val().trim(),
+        pangkat_pejabat: $('#report-sig-pangkat').val().trim(),
+        nip_pejabat: $('#report-sig-nip').val().trim()
+      }
+    });
+    if (out && out.success) {
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'PDF Laporan Resmi diunduh (' + out.count + ' pegawai)',
+        showConfirmButton: false,
+        timer: 2600
+      });
+    } else {
+      Swal.fire('Gagal Membuat PDF', (out && out.message) || 'Terjadi kesalahan.', 'error');
+    }
+  });
+
+  $('#modalOfficialReport').on('hide.bs.modal', function () {
+    if (document.activeElement && this.contains(document.activeElement) && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
   });
 });

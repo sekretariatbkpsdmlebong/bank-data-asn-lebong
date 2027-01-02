@@ -10,6 +10,47 @@
   var LOGO_CACHE_KEY = "ASN_LOGO_B64";
   var currentVerifiedNip = "";
   var rateLimitTimerId = null;
+  var pendingRetryFn = null;
+  var bannerAutoHideTimer = null;
+
+  function renderPublicNetworkBanner(isOnline) {
+    var banner = byId("network-status-banner");
+    var txt = byId("network-status-text");
+    if (!banner || !txt) return;
+    if (bannerAutoHideTimer) {
+      clearTimeout(bannerAutoHideTimer);
+      bannerAutoHideTimer = null;
+    }
+    var icon = banner.querySelector("i");
+    if (!isOnline) {
+      banner.classList.remove("d-none", "is-online");
+      banner.classList.add("is-offline");
+      banner.setAttribute("role", "alert");
+      if (icon) icon.className = "bi bi-wifi-off flex-shrink-0";
+      txt.textContent = "Koneksi internet perangkat terputus. Isian NIP dan tanggal lahir Anda tetap aman di layar.";
+    } else {
+      banner.classList.remove("d-none", "is-offline");
+      banner.classList.add("is-online");
+      banner.setAttribute("role", "status");
+      if (icon) icon.className = "bi bi-wifi flex-shrink-0";
+      txt.textContent = "Koneksi internet tersambung kembali.";
+      bannerAutoHideTimer = setTimeout(function () {
+        if (banner) banner.classList.add("d-none");
+      }, 3200);
+    }
+  }
+
+  globalScope.onGasNetworkChange = function (isOnline) {
+    renderPublicNetworkBanner(Boolean(isOnline));
+  };
+
+  globalScope.onGasSlowRequest = function (isSlow) {
+    var sub = byId("public-loading-subtext");
+    if (!sub) return;
+    sub.textContent = isSlow
+      ? "Menghubungkan ke server BKPSDM (cold start), mohon tunggu sebentar..."
+      : "Mohon tunggu sebentar, sedang terhubung ke server BKPSDM Kabupaten Lebong.";
+  };
 
   function sanitizeNipInput(raw) {
     return String(raw == null ? "" : raw)
@@ -413,6 +454,26 @@
     var copyBtn = byId("btn-copy-share-link");
     var printBtn = byId("btn-print-summary");
     var retryMaintBtn = byId("btn-retry-public-status");
+    var retryLookupBtn = byId("btn-public-retry-lookup");
+
+    if (globalScope.GasNetworkMonitor && !globalScope.GasNetworkMonitor.isOnline()) {
+      renderPublicNetworkBanner(false);
+    }
+
+    if (retryLookupBtn) {
+      retryLookupBtn.addEventListener("click", function () {
+        if (typeof pendingRetryFn === "function") {
+          var fn = pendingRetryFn;
+          pendingRetryFn = null;
+          setHidden("btn-public-retry-lookup", true);
+          setSubmitting(true);
+          showOnlyState("loading");
+          fn();
+        } else if (form) {
+          form.dispatchEvent(new Event("submit"));
+        }
+      });
+    }
 
     if (retryMaintBtn) {
       retryMaintBtn.addEventListener("click", function () {
@@ -500,12 +561,16 @@
         }
 
         setHidden("public-prefill-notice", true);
+        setHidden("btn-public-retry-lookup", true);
+        pendingRetryFn = null;
         setSubmitting(true);
         showOnlyState("loading");
 
         globalScope.google.script.run
           .withSuccessHandler(function (res) {
             setSubmitting(false);
+            pendingRetryFn = null;
+            setHidden("btn-public-retry-lookup", true);
             if (!res || res.success !== true) {
               var code = (res && res.code) || "";
               if (code === "SERVICE_DISABLED") {
@@ -539,7 +604,10 @@
           })
           .withFailureHandler(function (err) {
             setSubmitting(false);
-            setText("public-error-title", "Gangguan Koneksi ke Server");
+            var isNet = Boolean(err && err.isNetworkError);
+            pendingRetryFn = (isNet && typeof err.retryAction === "function") ? err.retryAction : null;
+            setHidden("btn-public-retry-lookup", !isNet);
+            setText("public-error-title", isNet ? "Gangguan Koneksi ke Server" : "Gagal Memproses Permintaan");
             setText(
               "public-error-message",
               (err && err.message) || "Gagal menghubungi server BKPSDM Kabupaten Lebong."

@@ -21,6 +21,8 @@ const AppState = {
   mutasiPendingCount: 0,
   mutasiList: [],
   logArchiveStatus: null,
+  reportSignatory: null,
+  enforcedPasswordChange: false,
   bknRules: null,
   serviceStatus: null
 };
@@ -349,6 +351,55 @@ function showLoading(text = 'Memuat data...') {
 
 function hideLoading() {
   $('#loading-overlay').hide();
+  $('#loading-slow-hint').addClass('d-none');
+  $('#login-slow-hint').addClass('d-none');
+}
+
+let spaBannerHideTimer = null;
+function renderSpaNetworkBanner(isOnline) {
+  if (typeof document === 'undefined') return;
+  const banner = document.getElementById('network-status-banner');
+  const txt = document.getElementById('network-status-text');
+  if (!banner || !txt) return;
+  if (spaBannerHideTimer) {
+    clearTimeout(spaBannerHideTimer);
+    spaBannerHideTimer = null;
+  }
+  const icon = banner.querySelector('i');
+  if (!isOnline) {
+    banner.classList.remove('d-none', 'is-online');
+    banner.classList.add('is-offline');
+    banner.setAttribute('role', 'alert');
+    if (icon) icon.className = 'bi bi-wifi-off flex-shrink-0';
+    txt.textContent = 'Koneksi internet perangkat terputus. Isian formulir Anda tetap aman di layar.';
+  } else {
+    banner.classList.remove('d-none', 'is-offline');
+    banner.classList.add('is-online');
+    banner.setAttribute('role', 'status');
+    if (icon) icon.className = 'bi bi-wifi flex-shrink-0';
+    txt.textContent = 'Koneksi internet tersambung kembali.';
+    spaBannerHideTimer = setTimeout(function () {
+      if (banner) banner.classList.add('d-none');
+    }, 3200);
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.onGasNetworkChange = function (isOnline) {
+    renderSpaNetworkBanner(Boolean(isOnline));
+  };
+  window.onGasSlowRequest = function (isSlow, action) {
+    if (typeof document === 'undefined') return;
+    const hint = document.getElementById('loading-slow-hint');
+    if (hint) {
+      hint.classList.toggle('d-none', !isSlow);
+    }
+    const loginHint = document.getElementById('login-slow-hint');
+    if (loginHint) {
+      loginHint.classList.toggle('d-none', !(isSlow && action === 'loginUser'));
+    }
+  };
+  window.renderSpaNetworkBanner = renderSpaNetworkBanner;
 }
 
 /**
@@ -1101,6 +1152,7 @@ function loadAllApplicationData(isSilentRestore) {
       AppState.webAppUrl = res.webAppUrl || '';
       AppState.trashCount = Number(res.trashCount || 0);
       AppState.mutasiPendingCount = Number(res.mutasiPendingCount || 0);
+      AppState.reportSignatory = res.reportSignatory || null;
       AppState.bknRules = res.bknRules || null;
       if (
         AppState.bknRules &&
@@ -1144,6 +1196,34 @@ function loadAllApplicationData(isSilentRestore) {
         showOperatorMaintenanceScreen(err.serviceStatus, err.message);
         return;
       }
+      if (err && err.code === 'PASSWORD_CHANGE_REQUIRED') {
+        if (typeof window.openEnforcedPasswordModal === 'function') {
+          window.openEnforcedPasswordModal('');
+        }
+        return;
+      }
+      if (err && err.isNetworkError) {
+        if (typeof Swal !== 'undefined') {
+          Swal.fire({
+            icon: 'warning',
+            title: err.code === 'NETWORK_OFFLINE' ? 'Perangkat Sedang Offline' : 'Gangguan Koneksi ke Server',
+            text: err.message || 'Gagal memuat data dari server BKPSDM. Sesi Anda tetap dipertahankan.',
+            showCancelButton: true,
+            confirmButtonColor: getSwalTone('primary'),
+            confirmButtonText: '<i class="bi bi-arrow-clockwise me-1"></i> Coba Lagi',
+            cancelButtonText: 'Ke Halaman Login',
+            allowOutsideClick: false
+          }).then(function (r) {
+            if (r.isConfirmed) {
+              loadAllApplicationData(isSilentRestore);
+            } else if (r.dismiss === Swal.DismissReason.cancel) {
+              SafeStore.set('ASN_TOKEN', '');
+              switchToLoginScreen();
+            }
+          });
+        }
+        return;
+      }
       SafeStore.set('ASN_TOKEN', '');
       if (!isSilentRestore) {
         Swal.fire('Sesi Berakhir', err.message, 'info');
@@ -1167,6 +1247,30 @@ function handleServerError(err) {
   hideLoading();
   if (err && err.code === 'SERVICE_DISABLED') {
     showOperatorMaintenanceScreen(err.serviceStatus, err.message);
+    return;
+  }
+  if (err && err.code === 'PASSWORD_CHANGE_REQUIRED') {
+    if (typeof window.openEnforcedPasswordModal === 'function') {
+      window.openEnforcedPasswordModal('');
+    }
+    return;
+  }
+  if (err && err.isNetworkError) {
+    Swal.fire({
+      icon: 'warning',
+      title: err.code === 'NETWORK_OFFLINE' ? 'Koneksi Internet Terputus' : 'Gangguan Jaringan ke Server',
+      html: '<p class="small mb-1">' + esc(err.message || 'Gagal menghubungi server BKPSDM.') + '</p>' +
+        '<p class="small text-muted mb-0">Data yang sedang Anda ketik pada formulir tetap aman dan tidak dihapus.</p>',
+      showCancelButton: typeof err.retryAction === 'function',
+      confirmButtonColor: getSwalTone('primary'),
+      confirmButtonText: typeof err.retryAction === 'function' ? '<i class="bi bi-arrow-clockwise me-1"></i> Coba Lagi' : 'Tutup',
+      cancelButtonText: 'Tutup'
+    }).then(function (r) {
+      if (r.isConfirmed && typeof err.retryAction === 'function') {
+        showLoading('Mencoba menghubungkan ulang ke server BKPSDM...');
+        err.retryAction();
+      }
+    });
     return;
   }
   Swal.fire('Peringatan Sistem', err.message || 'Terjadi gangguan komunikasi ke server.', 'error');

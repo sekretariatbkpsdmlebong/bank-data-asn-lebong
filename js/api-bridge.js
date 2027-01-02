@@ -7,10 +7,99 @@
  * menghindari CORS preflight (OPTIONS) dengan Content-Type: text/plain.
  */
 (function (globalScope) {
+  var SLOW_REQUEST_THRESHOLD_MS = 3500;
+  var activeSlowRequests = {};
+  var reqSeq = 0;
+
+  function isDeviceOnline() {
+    if (globalScope.navigator && typeof globalScope.navigator.onLine === "boolean") {
+      return globalScope.navigator.onLine;
+    }
+    return true;
+  }
+
+  function updateSlowHint(reqKey, isSlow, action) {
+    if (isSlow) {
+      activeSlowRequests[reqKey] = action || "request";
+    } else {
+      delete activeSlowRequests[reqKey];
+    }
+    var hasSlow = Object.keys(activeSlowRequests).length > 0;
+    if (typeof globalScope.onGasSlowRequest === "function") {
+      try {
+        globalScope.onGasSlowRequest(hasSlow, action);
+      } catch (e) {}
+    }
+  }
+
+  function classifyNetworkError(err, httpStatus, timeoutMs) {
+    var msg = err && err.message ? String(err.message) : String(err || "");
+    var low = msg.toLowerCase();
+    if (!isDeviceOnline()) {
+      return {
+        isNetworkError: true,
+        code: "NETWORK_OFFLINE",
+        message: "Koneksi internet perangkat sedang terputus. Periksa jaringan Wi-Fi atau data seluler Anda, lalu coba lagi."
+      };
+    }
+    if (err && err.name === "AbortError") {
+      return {
+        isNetworkError: true,
+        code: "NETWORK_TIMEOUT",
+        message: "Permintaan ke server BKPSDM melebihi batas waktu (" + Math.round(timeoutMs / 1000) + " detik). Server mungkin sedang bersiap (cold start), silakan coba lagi."
+      };
+    }
+    if (httpStatus && (httpStatus === 429 || httpStatus === 502 || httpStatus === 503 || httpStatus === 504)) {
+      return {
+        isNetworkError: true,
+        code: "NETWORK_ERROR",
+        message: "Server BKPSDM sedang sibuk atau tidak merespons sementara (HTTP " + httpStatus + "). Silakan coba lagi beberapa saat."
+      };
+    }
+    if (
+      (err && err.name === "TypeError") ||
+      low.indexOf("failed to fetch") !== -1 ||
+      low.indexOf("networkerror") !== -1 ||
+      low.indexOf("load failed") !== -1 ||
+      low.indexOf("network request failed") !== -1
+    ) {
+      return {
+        isNetworkError: true,
+        code: "NETWORK_ERROR",
+        message: "Gagal menghubungi server BKPSDM akibat gangguan jaringan. Isian formulir Anda tetap aman, silakan ketuk Coba Lagi."
+      };
+    }
+    return null;
+  }
+
+  function attachOnlineOfflineListeners() {
+    if (typeof globalScope.addEventListener !== "function") return;
+    globalScope.addEventListener("online", function () {
+      if (typeof globalScope.onGasNetworkChange === "function") {
+        try {
+          globalScope.onGasNetworkChange(true);
+        } catch (e) {}
+      }
+    });
+    globalScope.addEventListener("offline", function () {
+      if (typeof globalScope.onGasNetworkChange === "function") {
+        try {
+          globalScope.onGasNetworkChange(false);
+        } catch (e) {}
+      }
+    });
+  }
+
   function invokeGasApi(action, args, successHandler, failureHandler, userObject) {
     const cfg = globalScope.APP_CONFIG || {};
     const apiUrl = String(cfg.GAS_API_URL || "").trim();
     const timeoutMs = Number(cfg.REQUEST_TIMEOUT_MS || 60000);
+    const argsCopy = Array.isArray(args) ? args.slice() : [];
+    const buildRetryFn = function () {
+      return function retryAction() {
+        invokeGasApi(action, argsCopy, successHandler, failureHandler, userObject);
+      };
+    };
 
     if (!apiUrl || apiUrl.includes("PASTE_DEPLOYMENT_ID_ANDA")) {
       const err = new Error(
@@ -19,6 +108,27 @@
       if (typeof failureHandler === "function") failureHandler(err, userObject);
       return;
     }
+
+    if (!isDeviceOnline()) {
+      const offlineErr = new Error(
+        "Koneksi internet perangkat sedang terputus. Periksa jaringan Wi-Fi atau data seluler Anda, lalu coba lagi."
+      );
+      offlineErr.code = "NETWORK_OFFLINE";
+      offlineErr.isNetworkError = true;
+      offlineErr.retryAction = buildRetryFn();
+      Promise.resolve().then(function () {
+        if (typeof failureHandler === "function") {
+          failureHandler(offlineErr, userObject);
+        }
+      });
+      return;
+    }
+
+    const reqKey = "req_" + (++reqSeq);
+    let lastHttpStatus = 0;
+    const slowTimer = setTimeout(function () {
+      updateSlowHint(reqKey, true, action);
+    }, SLOW_REQUEST_THRESHOLD_MS);
 
     const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     const timer = controller
@@ -35,17 +145,22 @@
         headers: {
           "Content-Type": "text/plain;charset=utf-8"
         },
-        body: JSON.stringify({ action: action, args: args }),
+        body: JSON.stringify({ action: action, args: argsCopy }),
         signal: controller ? controller.signal : undefined
       })
       .then(function (resp) {
         if (timer) clearTimeout(timer);
         if (!resp.ok) {
-          throw new Error("Server GAS mengembalikan status HTTP " + resp.status + ".");
+          lastHttpStatus = Number(resp.status || 0);
+          const httpErr = new Error("Server GAS mengembalikan status HTTP " + resp.status + ".");
+          httpErr.httpStatus = lastHttpStatus;
+          throw httpErr;
         }
         return resp.text();
       })
       .then(function (rawText) {
+        clearTimeout(slowTimer);
+        updateSlowHint(reqKey, false, action);
         let parsed;
         try {
           parsed = JSON.parse(rawText);
@@ -72,18 +187,29 @@
       })
       .catch(function (err) {
         if (timer) clearTimeout(timer);
-        const normalized =
-          err && err.name === "AbortError"
-            ? new Error("Permintaan ke server GAS melebihi batas waktu (" + Math.round(timeoutMs / 1000) + " detik).")
-            : err instanceof Error
+        clearTimeout(slowTimer);
+        updateSlowHint(reqKey, false, action);
+
+        const netClass = classifyNetworkError(err, (err && err.httpStatus) || lastHttpStatus, timeoutMs);
+        let normalized;
+        if (netClass) {
+          normalized = new Error(netClass.message);
+          normalized.code = netClass.code;
+          normalized.isNetworkError = true;
+          normalized.retryAction = buildRetryFn();
+        } else {
+          normalized =
+            err instanceof Error
               ? err
               : new Error(String(err || "Gagal terhubung ke backend GAS."));
-        if (err && err.code && !normalized.code) {
-          normalized.code = err.code;
+          if (err && err.code && !normalized.code) {
+            normalized.code = err.code;
+          }
+          if (err && err.serviceStatus && !normalized.serviceStatus) {
+            normalized.serviceStatus = err.serviceStatus;
+          }
         }
-        if (err && err.serviceStatus && !normalized.serviceStatus) {
-          normalized.serviceStatus = err.serviceStatus;
-        }
+
         if (
           normalized &&
           normalized.code === "SERVICE_DISABLED" &&
@@ -144,6 +270,13 @@
       }
     );
   }
+
+  attachOnlineOfflineListeners();
+
+  globalScope.GasNetworkMonitor = {
+    SLOW_REQUEST_THRESHOLD_MS: SLOW_REQUEST_THRESHOLD_MS,
+    isOnline: isDeviceOnline
+  };
 
   // Hanya aktifkan bridge saat berjalan di luar runtime native Google Apps Script HtmlService
   if (!globalScope.google || !globalScope.google.script || !globalScope.google.script.run) {

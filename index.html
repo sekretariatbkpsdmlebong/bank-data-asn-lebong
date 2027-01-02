@@ -25,6 +25,10 @@
 </head>
 
 <body>
+  <div id="network-status-banner" class="network-status-banner is-offline d-none" role="alert" aria-live="assertive">
+    <i class="bi bi-wifi-off flex-shrink-0" aria-hidden="true"></i>
+    <span id="network-status-text">Koneksi internet perangkat terputus. Isian formulir Anda tetap aman di layar.</span>
+  </div>
   <a href="#app-content" class="skip-to-main">Lewati ke konten utama</a>
 
   <!-- Penyimpan Data Base64 Logo yang Diisi via JS (Bebas Sanitizer HTML) -->
@@ -34,6 +38,9 @@
   <div id="loading-overlay">
     <div class="spinner-border text-primary mb-2" style="width: 2.8rem; height: 2.8rem;" role="status"></div>
     <span class="fw-semibold text-secondary small" id="loading-text">Memuat data...</span>
+    <div id="loading-slow-hint" class="cold-start-hint mt-2 d-none" role="status" aria-live="polite">
+      <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Menghubungkan ke server BKPSDM, mohon tunggu sebentar...
+    </div>
   </div>
 
   <!-- ===================================================================== -->
@@ -125,6 +132,9 @@
           <button type="submit" id="btn-login" class="btn btn-primary w-100 py-2 fw-semibold">
             <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i> Masuk ke Sistem
           </button>
+          <div id="login-slow-hint" class="login-slow-hint mt-2 d-none" role="status" aria-live="polite">
+            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Menghubungkan ke server BKPSDM, mohon tunggu sebentar...
+          </div>
         </form>
 
         <div class="login-public-shortcut mt-4 pt-3 border-top">
@@ -415,6 +425,9 @@
                 <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-op-quick-mutasi">
                   <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Usulan Mutasi OPD
                   <span class="badge rounded-pill bg-warning text-dark ms-1 d-none" id="badge-op-mutasi-pending">0</span>
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-op-quick-reports">
+                  <i class="bi bi-file-earmark-ruled-fill me-1" aria-hidden="true"></i> Laporan Resmi
                 </button>
                 <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-op-quick-table">
                   <i class="bi bi-table me-1" aria-hidden="true"></i> Buka Tabel ASN
@@ -716,6 +729,9 @@
             </button>
           </div>
           <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold btn-touch-44" id="btn-dash-open-reports">
+              <i class="bi bi-file-earmark-ruled-fill me-1" aria-hidden="true"></i> Laporan Resmi BKPSDM
+            </button>
             <button type="button" class="btn btn-outline-primary btn-sm fw-semibold btn-touch-44" id="btn-dash-open-log-archive">
               <i class="bi bi-archive me-1" aria-hidden="true"></i> Arsip Log Aktivitas
             </button>
@@ -911,6 +927,9 @@
               </div>
               <button class="btn btn-danger btn-sm fw-semibold px-3" id="btn-export-pdf">
                 <i class="bi bi-file-earmark-pdf-fill me-1" aria-hidden="true"></i> Cetak PDF
+              </button>
+              <button class="btn btn-outline-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-open-official-reports">
+                <i class="bi bi-file-earmark-ruled-fill me-1" aria-hidden="true"></i> Laporan Resmi
               </button>
               <button class="btn btn-warning btn-sm fw-semibold px-3 text-dark editor-only d-none" id="btn-open-import">
                 <i class="bi bi-cloud-arrow-up-fill me-1" aria-hidden="true"></i> Impor Massal
@@ -1578,10 +1597,14 @@
       <div class="modal-content border-0 shadow">
         <div class="modal-header modal-header-editorial text-white">
           <h2 class="modal-title h6 fw-bold mb-0"><i class="bi bi-key-fill me-1" aria-hidden="true"></i> Ganti Password Akun Saya</h2>
-          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+          <button type="button" class="btn-close btn-close-white" id="btn-own-pwd-close-x" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
         <form id="form-own-password">
           <div class="modal-body p-4">
+            <div id="own-pwd-enforced-banner" class="alert alert-warning small py-2 px-3 mb-3 d-none" role="alert">
+              <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>
+              <strong>Wajib Ganti Kata Sandi:</strong> Anda masuk menggunakan Kata Sandi Sementara. Buat kata sandi baru minimal 6 karakter yang berbeda untuk melanjutkan.
+            </div>
             <div class="mb-3">
               <label for="own-old-pwd" class="form-label small fw-semibold">Password Saat Ini <span class="text-danger">*</span></label>
               <input type="password" id="own-old-pwd" class="form-control" placeholder="Masukkan password lama"
@@ -1600,9 +1623,12 @@
             </div>
           </div>
           <div class="modal-footer bg-light">
-            <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+            <button type="button" class="btn btn-outline-danger btn-sm px-3 me-auto d-none" id="btn-own-pwd-logout">
+              <i class="bi bi-box-arrow-left me-1" aria-hidden="true"></i> Keluar Akun
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm px-3" id="btn-own-pwd-cancel" data-bs-dismiss="modal">Batal</button>
             <button type="submit" class="btn btn-primary btn-sm px-4 fw-semibold" id="btn-save-own-pwd">
-              <i class="bi bi-shield-check me-1"></i> Perbarui Password
+              <i class="bi bi-shield-check me-1" aria-hidden="true"></i> Perbarui Password
             </button>
           </div>
         </form>
@@ -1663,12 +1689,18 @@
                 Anda dapat memilih 1 atau beberapa OPD sekaligus. OPD yang sedang dipegang operator aktif lain otomatis terkunci (eksklusif 1 OPD = 1 Operator).
               </div>
             </div>
-            <div class="mb-1">
+            <div class="mb-2">
               <label for="usr-password" class="form-label small fw-semibold" id="usr-pwd-label">Password <span
                   class="text-danger">*</span></label>
               <input type="password" id="usr-password" class="form-control" placeholder="Minimal 6 karakter">
               <div class="form-text" id="usr-pwd-hint" style="font-size: 0.75rem;">Password otomatis dienkripsi dengan
                 SHA-256.</div>
+            </div>
+            <div class="form-check mt-2" id="usr-must-change-wrap">
+              <input class="form-check-input" type="checkbox" id="usr-must-change-pwd">
+              <label class="form-check-label small" for="usr-must-change-pwd">
+                Wajibkan pengguna mengganti sandi saat login berikutnya
+              </label>
             </div>
           </div>
           <div class="modal-footer bg-light">
@@ -2682,6 +2714,197 @@
     </div>
   </div>
 
+  <!-- MODAL CETAK LAPORAN NOMINATIF RESMI BKPSDM (PILAR 1 PRIORITAS MENENGAH) -->
+  <div class="modal fade" id="modalOfficialReport" tabindex="-1" aria-labelledby="modalOfficialReportLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <div>
+            <h2 class="modal-title h5 fw-bold mb-0" id="modalOfficialReportLabel">
+              <i class="bi bi-file-earmark-ruled-fill me-2" aria-hidden="true"></i>Cetak Laporan Nominatif Resmi BKPSDM
+            </h2>
+            <small class="opacity-75">PDF ber-kop surat resmi Kabupaten Lebong &amp; blok tanda tangan Kepala BKPSDM</small>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-3 p-md-4">
+          <div class="mb-3">
+            <span class="form-label small fw-bold d-block mb-2">1. Pilih Jenis Laporan Resmi</span>
+            <div class="report-type-grid" role="group" aria-label="Jenis laporan resmi BKPSDM">
+              <button type="button" class="report-type-card is-active" data-report-type="duk" aria-pressed="true">
+                <span class="fw-bold small"><i class="bi bi-sort-numeric-down me-1" aria-hidden="true"></i>Daftar Urut Kepangkatan (DUK)</span>
+                <span class="report-type-sub">Pengurutan resmi PNS kaidah PP No. 15/1979</span>
+              </button>
+              <button type="button" class="report-type-card" data-report-type="kgb" aria-pressed="false">
+                <span class="fw-bold small"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>Nominatif Proyeksi KGB</span>
+                <span class="report-type-sub">Jadwal Kenaikan Gaji Berkala &amp; SPKGB</span>
+              </button>
+              <button type="button" class="report-type-card" data-report-type="kp" aria-pressed="false">
+                <span class="fw-bold small"><i class="bi bi-award-fill me-1" aria-hidden="true"></i>Nominatif Kenaikan Pangkat (KP)</span>
+                <span class="report-type-sub">12 Periode PerBKN 4/2025 (Non-PPPK)</span>
+              </button>
+              <button type="button" class="report-type-card" data-report-type="bup" aria-pressed="false">
+                <span class="fw-bold small"><i class="bi bi-person-badge me-1" aria-hidden="true"></i>Nominatif Proyeksi Pensiun BUP</span>
+                <span class="report-type-sub">TMT tanggal 1 bulan berikutnya (Non-PPPK)</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3 mb-3 p-3 rounded-3 border" style="background-color: var(--bg-canvas);">
+            <div class="col-md-7">
+              <label for="report-scope-opd" class="form-label small fw-semibold mb-1">2. Cakupan Unit Kerja (OPD)</label>
+              <select id="report-scope-opd" class="form-select form-select-sm"></select>
+              <div class="form-text d-none" id="report-opd-lock-hint" style="font-size: 0.74rem;">
+                Terkunci sesuai cakupan unit kerja Operator OPD Anda.
+              </div>
+            </div>
+            <div class="col-md-5">
+              <label for="report-orientation" class="form-label small fw-semibold mb-1">Orientasi Kertas A4</label>
+              <select id="report-orientation" class="form-select form-select-sm">
+                <option value="landscape" selected>A4 Landscape (Direkomendasikan)</option>
+                <option value="portrait">A4 Portrait</option>
+              </select>
+            </div>
+
+            <!-- Filter Kontekstual: DUK -->
+            <div class="col-12 report-ctx-panel" id="report-opt-duk">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="report-duk-include-cpns" checked>
+                <label class="form-check-label small fw-semibold" for="report-duk-include-cpns">
+                  Sertakan CPNS dalam DUK (PPPK otomatis dikecualikan sesuai PP No. 15/1979)
+                </label>
+              </div>
+            </div>
+
+            <!-- Filter Kontekstual: KGB -->
+            <div class="col-12 report-ctx-panel d-none" id="report-opt-kgb">
+              <div class="row g-2">
+                <div class="col-sm-6">
+                  <label for="report-kgb-year" class="form-label small fw-semibold mb-1">Tahun Proyeksi KGB</label>
+                  <select id="report-kgb-year" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-sm-6">
+                  <label for="report-kgb-month" class="form-label small fw-semibold mb-1">Rentang Bulan</label>
+                  <select id="report-kgb-month" class="form-select form-select-sm">
+                    <option value="ALL">Semua Bulan (Januari - Desember)</option>
+                    <option value="SEM1">Semester I (Januari - Juni)</option>
+                    <option value="SEM2">Semester II (Juli - Desember)</option>
+                    <option value="1">Januari</option>
+                    <option value="2">Februari</option>
+                    <option value="3">Maret</option>
+                    <option value="4">April</option>
+                    <option value="5">Mei</option>
+                    <option value="6">Juni</option>
+                    <option value="7">Juli</option>
+                    <option value="8">Agustus</option>
+                    <option value="9">September</option>
+                    <option value="10">Oktober</option>
+                    <option value="11">November</option>
+                    <option value="12">Desember</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter Kontekstual: KP 12 Periode -->
+            <div class="col-12 report-ctx-panel d-none" id="report-opt-kp">
+              <div class="row g-2">
+                <div class="col-sm-6">
+                  <label for="report-kp-year" class="form-label small fw-semibold mb-1">Tahun Periode KP</label>
+                  <select id="report-kp-year" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-sm-6">
+                  <label for="report-kp-month" class="form-label small fw-semibold mb-1">Periode KP (PerBKN 4/2025)</label>
+                  <select id="report-kp-month" class="form-select form-select-sm">
+                    <option value="ALL">Semua 12 Periode Bulanan</option>
+                    <option value="1">Periode 1 Januari</option>
+                    <option value="2">Periode 1 Februari</option>
+                    <option value="3">Periode 1 Maret</option>
+                    <option value="4">Periode 1 April</option>
+                    <option value="5">Periode 1 Mei</option>
+                    <option value="6">Periode 1 Juni</option>
+                    <option value="7">Periode 1 Juli</option>
+                    <option value="8">Periode 1 Agustus</option>
+                    <option value="9">Periode 1 September</option>
+                    <option value="10">Periode 1 Oktober</option>
+                    <option value="11">Periode 1 November</option>
+                    <option value="12">Periode 1 Desember</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Filter Kontekstual: Pensiun BUP -->
+            <div class="col-12 report-ctx-panel d-none" id="report-opt-bup">
+              <div class="row g-2">
+                <div class="col-sm-6">
+                  <label for="report-bup-start-year" class="form-label small fw-semibold mb-1">Tahun Pensiun Mulai</label>
+                  <select id="report-bup-start-year" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-sm-6">
+                  <label for="report-bup-end-year" class="form-label small fw-semibold mb-1">Tahun Pensiun Akhir</label>
+                  <select id="report-bup-end-year" class="form-select form-select-sm"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Editor Blok Penanda Tangan Pimpinan -->
+          <div class="border rounded-3 p-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+              <span class="small fw-bold"><i class="bi bi-pen-fill me-1 text-primary" aria-hidden="true"></i>3. Pejabat Penanda Tangan (Dapat Diubah Sebelum Cetak)</span>
+              <div class="d-flex flex-wrap gap-1">
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" id="btn-report-reset-signatory" style="font-size:0.75rem;">
+                  Reset Default
+                </button>
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 admin-only d-none" id="btn-report-save-signatory" style="font-size:0.75rem;">
+                  <i class="bi bi-save me-1" aria-hidden="true"></i>Simpan Default Instansi
+                </button>
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-sm-4">
+                <label for="report-sig-kota" class="form-label small fw-semibold mb-1">Kota Penetapan</label>
+                <input type="text" id="report-sig-kota" class="form-control form-control-sm" maxlength="60">
+              </div>
+              <div class="col-sm-4">
+                <label for="report-sig-date" class="form-label small fw-semibold mb-1">Tanggal Cetak</label>
+                <input type="date" id="report-sig-date" class="form-control form-control-sm">
+              </div>
+              <div class="col-sm-4">
+                <label for="report-sig-jabatan" class="form-label small fw-semibold mb-1">Jabatan Penanda Tangan</label>
+                <input type="text" id="report-sig-jabatan" class="form-control form-control-sm" maxlength="140">
+              </div>
+              <div class="col-sm-5">
+                <label for="report-sig-nama" class="form-label small fw-semibold mb-1">Nama Pejabat &amp; Gelar</label>
+                <input type="text" id="report-sig-nama" class="form-control form-control-sm" maxlength="120">
+              </div>
+              <div class="col-sm-3">
+                <label for="report-sig-pangkat" class="form-label small fw-semibold mb-1">Pangkat (Opsional)</label>
+                <input type="text" id="report-sig-pangkat" class="form-control form-control-sm" maxlength="100" placeholder="Mis. Pembina Utama Muda">
+              </div>
+              <div class="col-sm-4">
+                <label for="report-sig-nip" class="form-label small fw-semibold mb-1">NIP Pejabat</label>
+                <input type="text" id="report-sig-nip" class="form-control form-control-sm font-monospace" maxlength="40">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light d-flex flex-wrap justify-content-between gap-2">
+          <div class="d-flex align-items-center gap-2" aria-live="polite">
+            <span class="badge badge-verif badge-verif-verified" id="report-preview-badge">Siap dicetak: 0 pegawai</span>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-secondary btn-sm px-3 btn-touch-44" data-bs-dismiss="modal">Tutup</button>
+            <button type="button" class="btn btn-primary btn-sm px-3 fw-semibold btn-touch-44" id="btn-generate-official-pdf">
+              <i class="bi bi-file-earmark-pdf-fill me-1" aria-hidden="true"></i> Unduh Laporan PDF Resmi
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
 
     <!-- Library JS Eksternal (dengan Subresource Integrity / SRI) -->
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"
@@ -2717,6 +2940,7 @@
   <script src="js/config.js"></script>
   <script src="js/api-bridge.js"></script>
   <script src="js/bkn-rules-engine.js"></script>
+  <script src="js/official-reports.js"></script>
   <script src="js/core.js"></script>
   <script src="js/dashboard-charts.js"></script>
   <script src="js/asn-export-import.js"></script>
