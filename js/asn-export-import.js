@@ -16,11 +16,15 @@ $.fn.dataTable.ext.search.push(function (settings, data, dataIndex, rowData) {
   const fGol = $('#filter-golongan').val();
   const fEse = $('#filter-eselon').val();
   const fBox = $('#filter-box').val();
+  const fVerif = $('#filter-verifikasi').val();
   const fPend = $('#filter-pendidikan').val();
   const fStatus = $('#filter-status').val();
 
   if (fOpd && String(item.opd || '') !== fOpd) return false;
   if (fGol && String(item.pangkat_golongan || '') !== fGol) return false;
+  if (fVerif && typeof GovernanceUiHelper !== 'undefined') {
+    if (GovernanceUiHelper.normalizeVerificationStatus(item.verifikasi_status) !== fVerif) return false;
+  }
   if (fEse) {
     if (fEse === '__STRUKTURAL__') {
       const esUp = String(item.eselon || '').toUpperCase().trim();
@@ -188,6 +192,7 @@ function populateFormDropdowns(existingItem = null) {
   const isSingleOpd = isOperatorOpd && opdScopeList.length === 1;
   const opdOptions = isOperatorOpd && opdScopeList.length > 0 ? opdScopeList : AppState.master.opd;
   const selectedOpdVal = isSingleOpd ? opdScopeList[0] : (existingItem ? existingItem.opd : null);
+  const lockOpdForMutasi = isOperatorOpd && (isSingleOpd || Boolean(existingItem && existingItem.id_record));
   const canonicalBoxes = (typeof BknRulesEngine !== 'undefined' && BknRulesEngine.RULES && BknRulesEngine.RULES.nineBox)
     ? [9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => BknRulesEngine.RULES.nineBox.boxes[String(n)].canonicalLabel)
     : (AppState.master.tipe_box || []);
@@ -197,7 +202,8 @@ function populateFormDropdowns(existingItem = null) {
         : existingItem.tipe_box)
     : '';
   setupField('#asn-opd', opdOptions, selectedOpdVal);
-  $('#asn-opd').prop('disabled', isSingleOpd);
+  $('#asn-opd').prop('disabled', lockOpdForMutasi);
+  $('#asn-opd-mutasi-hint').toggleClass('d-none', !(isOperatorOpd && Boolean(existingItem && existingItem.id_record)));
   setupField('#asn-golongan', AppState.master.pangkat_golongan, existingItem ? existingItem.pangkat_golongan : null);
   setupField('#asn-eselon', AppState.master.eselon, existingItem ? existingItem.eselon : null);
   setupOptionalField('#asn-box', '-- Belum Dipetakan (Opsional) --', canonicalBoxes, selectedBoxVal);
@@ -304,6 +310,14 @@ function updateBulkDeleteState() {
   } else {
     btnBulk.prop('disabled', true).attr('style', 'display:none !important;');
   }
+  var isAdmin = AppState.user && AppState.user.role === 'admin';
+  var btnBulkVerify = $('#btn-bulk-verify');
+  $('#bulk-verify-count').text(checked);
+  if (isAdmin && checked > 0) {
+    btnBulkVerify.prop('disabled', false).attr('style', '');
+  } else {
+    btnBulkVerify.prop('disabled', true).attr('style', 'display:none !important;');
+  }
 }
 
 function renderAsnTable() {
@@ -340,6 +354,7 @@ function renderAsnTable() {
   });
 
   theadHtml += `
+      <th>Verifikasi</th>
       <th class="admin-col">Aksi</th>
     </tr>
   `;
@@ -475,11 +490,22 @@ function renderAsnTable() {
   });
 
   dtColumns.push({
+    data: 'verifikasi_status',
+    render: function (val, type, item) {
+      if (typeof GovernanceUiHelper === 'undefined') return esc(val || 'Terverifikasi');
+      if (type !== 'display') return GovernanceUiHelper.normalizeVerificationStatus(val);
+      return GovernanceUiHelper.formatVerificationBadgeHtml(item);
+    }
+  });
+
+  dtColumns.push({
     data: null,
     orderable: false,
     searchable: false,
     render: function (val, type, item) {
       if (type !== 'display') return '';
+      const isPendingVerif = typeof GovernanceUiHelper !== 'undefined' &&
+        GovernanceUiHelper.normalizeVerificationStatus(item.verifikasi_status) === 'Perlu Verifikasi';
       return `
         <div class="d-flex gap-1">
           <button class="btn btn-outline-info btn-sm py-0 px-2 btn-earsip-row" data-id="${esc(item.id_record)}" data-nip="${esc(item.nip)}" title="Buka Manajemen Berkas Digital E-Arsip">
@@ -491,6 +517,11 @@ function renderAsnTable() {
           <button class="btn btn-outline-secondary btn-sm py-0 px-2 btn-print-profile" data-id="${esc(item.id_record)}" title="Cetak Lembar Profil &amp; Biodata (PDF 1 Lembar)">
             <i class="bi bi-printer-fill"></i>
           </button>
+          ${(isAdmin && isPendingVerif) ? `
+            <button class="btn btn-outline-success btn-sm py-0 px-2 btn-verify-row" data-id="${esc(item.id_record)}" title="Verifikasi Data ASN ini">
+              <i class="bi bi-patch-check-fill"></i>
+            </button>
+          ` : ''}
           ${isEditor ? `
             <button class="btn btn-outline-primary btn-sm py-0 px-2 btn-edit-row" data-id="${esc(item.id_record)}" title="Edit Data ASN">
               <i class="bi bi-pencil-square"></i>
@@ -519,6 +550,9 @@ function renderAsnTable() {
     drawCallback: function () {
       $('#cb-select-all-asn').prop('checked', false);
       updateBulkDeleteState();
+      if (typeof window.updateFilterVerifyBanner === 'function') {
+        window.updateFilterVerifyBanner();
+      }
       if (typeof AsnPhotoManager !== 'undefined') {
         AsnPhotoManager.hydrateVisibleAvatars(document.getElementById('table-asn'));
       }
@@ -570,6 +604,8 @@ function getActiveFilterSummaryText() {
   if (fBox && NineBoxUiHelper.canRoleAccessNineBox()) {
     parts.push('Box Talenta: ' + (fBox === '__UNMAPPED__' ? 'Belum Dipetakan' : fBox));
   }
+  const fVerif = $('#filter-verifikasi').val();
+  if (fVerif) parts.push('Verifikasi: ' + fVerif);
   const fGender = $('#filter-gender').val();
   if (fGender) parts.push('Jenis Kelamin: ' + fGender);
   const fMkg = $('#filter-mkg').val();

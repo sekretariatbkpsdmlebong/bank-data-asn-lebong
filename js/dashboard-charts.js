@@ -134,6 +134,20 @@ function initDashboardSearch() {
   $('#btn-dash-modal-photo').on('click', function () {
     openEditFromDashProfile(true);
   });
+
+  $('#btn-dash-modal-mutasi').on('click', function () {
+    if (!currentDashProfileAsn || typeof window.openMutasiOpdModal !== 'function') return;
+    const targetItem = currentDashProfileAsn;
+    $('#modalDashboardAsnProfile').modal('hide');
+    window.openMutasiOpdModal('form', targetItem);
+  });
+
+  $('#btn-dash-modal-verify').on('click', function () {
+    if (!currentDashProfileAsn || typeof window.verifySingleAsnWithPrompt !== 'function') return;
+    const targetItem = currentDashProfileAsn;
+    $('#modalDashboardAsnProfile').modal('hide');
+    window.verifySingleAsnWithPrompt(targetItem.id_record);
+  });
 }
 
 /**
@@ -259,6 +273,10 @@ function openDashboardAsnProfileModal(item) {
     .removeClass('bg-info text-white bg-danger-subtle text-danger bg-primary-subtle text-primary')
     .addClass(isPria ? 'bg-primary-subtle text-primary' : 'bg-danger-subtle text-danger');
 
+  if ($('#dash-modal-verif-badge').length && typeof GovernanceUiHelper !== 'undefined') {
+    $('#dash-modal-verif-badge').html(GovernanceUiHelper.formatVerificationBadgeHtml(item));
+  }
+
   // Isi grid tabel
   const showNineBoxInModal = typeof NineBoxUiHelper !== 'undefined' ? NineBoxUiHelper.canRoleAccessNineBox() : true;
   $('#dash-modal-jabatan').text(item.jabatan || '-');
@@ -345,12 +363,18 @@ function openDashboardAsnProfileModal(item) {
     alertBox.addClass('d-none');
   }
 
-  // Role check for edit & photo management buttons
-  if (AppState.user && (AppState.user.role === 'admin' || AppState.user.role === 'operator_opd')) {
-    $('#btn-dash-modal-edit-asn, #btn-dash-modal-photo').removeClass('d-none');
+  // Role check for edit, photo, mutasi, & verify buttons
+  const roleNow = AppState.user ? AppState.user.role : '';
+  const isEditorRole = roleNow === 'admin' || roleNow === 'operator_opd';
+  const normVerif = typeof GovernanceUiHelper !== 'undefined'
+    ? GovernanceUiHelper.normalizeVerificationStatus(item.verifikasi_status)
+    : 'Terverifikasi';
+  if (isEditorRole) {
+    $('#btn-dash-modal-edit-asn, #btn-dash-modal-photo, #btn-dash-modal-mutasi').removeClass('d-none');
   } else {
-    $('#btn-dash-modal-edit-asn, #btn-dash-modal-photo').addClass('d-none');
+    $('#btn-dash-modal-edit-asn, #btn-dash-modal-photo, #btn-dash-modal-mutasi').addClass('d-none');
   }
+  $('#btn-dash-modal-verify').toggleClass('d-none', !(roleNow === 'admin' && normVerif === 'Perlu Verifikasi'));
 
   if (typeof AsnPhotoManager !== 'undefined') {
     AsnPhotoManager.hydrateVisibleAvatars(document.getElementById('modalDashboardAsnProfile'));
@@ -456,6 +480,11 @@ function renderDashboard() {
   $('#kpi-total-pensiun').text(pensiunCount);
   $('#kpi-total-struktural').text(strukturalCount);
   $('#kpi-total-box').text(boxSet.size);
+  if (typeof GovernanceUiHelper !== 'undefined') {
+    const vStats = GovernanceUiHelper.countVerificationStats(allList);
+    $('#kpi-verif-pending-count').text(vStats.pending);
+    $('#kpi-mutasi-pending-count').text(Number(AppState.mutasiPendingCount || 0));
+  }
   if (typeof renderAdminOpdCoverageKpi === 'function') renderAdminOpdCoverageKpi();
   if (typeof renderOperatorDashboard === 'function') renderOperatorDashboard(list, selectedOpd);
 
@@ -1569,6 +1598,16 @@ function renderOperatorDashboard(list, selectedOpd) {
   );
   $('#op-kpi-score').text(avgScore + '%');
   $('#op-kpi-earsip-sub').text(withEArsipCount + ' dari ' + rows.length + ' pegawai punya E-Arsip');
+  if (typeof GovernanceUiHelper !== 'undefined') {
+    const opVStats = GovernanceUiHelper.countVerificationStats(rows);
+    $('#op-verifikasi-info').text('Verifikasi BKPSDM: ' + opVStats.verified + ' Terverifikasi, ' + opVStats.pending + ' Perlu Verifikasi');
+    const mutPend = Number(AppState.mutasiPendingCount || 0);
+    if (mutPend > 0) {
+      $('#badge-op-mutasi-pending').text(mutPend).removeClass('d-none');
+    } else {
+      $('#badge-op-mutasi-pending').text('0').addClass('d-none');
+    }
+  }
 
   cachedOpIncompleteRows = incRows;
   cachedOpDueRows = dueRows;

@@ -406,17 +406,21 @@
                 </div>
               </div>
               <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary btn-sm fw-semibold px-3" id="btn-op-quick-add">
-                  <i class="bi bi-plus-circle-fill me-1"></i> Tambah ASN
+                <button type="button" class="btn btn-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-op-quick-add">
+                  <i class="bi bi-plus-circle-fill me-1" aria-hidden="true"></i> Tambah ASN
                 </button>
-                <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark px-3" id="btn-op-quick-import">
-                  <i class="bi bi-file-earmark-arrow-up-fill me-1"></i> Impor Excel
+                <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark px-3 btn-touch-44" id="btn-op-quick-import">
+                  <i class="bi bi-file-earmark-arrow-up-fill me-1" aria-hidden="true"></i> Impor Excel
                 </button>
-                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3" id="btn-op-quick-table">
-                  <i class="bi bi-table me-1"></i> Buka Tabel ASN
+                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-op-quick-mutasi">
+                  <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Usulan Mutasi OPD
+                  <span class="badge rounded-pill bg-warning text-dark ms-1 d-none" id="badge-op-mutasi-pending">0</span>
                 </button>
-                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3" id="btn-toggle-op-analytics" data-shown="0">
-                  <i class="bi bi-bar-chart-line me-1"></i> Tampilkan Grafik Analitik
+                <button type="button" class="btn btn-outline-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-op-quick-table">
+                  <i class="bi bi-table me-1" aria-hidden="true"></i> Buka Tabel ASN
+                </button>
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold px-3 btn-touch-44" id="btn-toggle-op-analytics" data-shown="0">
+                  <i class="bi bi-bar-chart-line me-1" aria-hidden="true"></i> Tampilkan Grafik Analitik
                 </button>
               </div>
             </div>
@@ -450,6 +454,7 @@
                 <div class="mt-1">
                   <div class="kpi-value-lg tabular-nums mb-0" style="color: var(--status-warning);" id="op-kpi-incomplete">0</div>
                   <div style="font-size:0.74rem; color: var(--ink-muted);" id="op-kpi-incomplete-sub">Profil / TMT / E-Arsip kosong</div>
+                  <div style="font-size:0.72rem; color: var(--ink-muted);" id="op-verifikasi-info">Verifikasi BKPSDM: Memuat...</div>
                 </div>
               </div>
             </div>
@@ -692,6 +697,31 @@
           </div>
         </div>
 
+        <!-- Strip Antrean Tata Kelola BKPSDM: Verifikasi Data & Mutasi Antar OPD (Khusus Admin) -->
+        <div class="admin-governance-strip admin-only d-none" id="admin-governance-strip" role="region" aria-label="Antrean verifikasi data dan mutasi OPD">
+          <div class="gov-strip-metrics">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-shield-check fs-5 text-primary" aria-hidden="true"></i>
+              <span class="fw-bold small text-uppercase" style="letter-spacing:0.04em; color: var(--ink-secondary);">Antrean Persetujuan BKPSDM</span>
+            </div>
+            <button type="button" class="gov-metric-btn" id="btn-open-pending-verif">
+              <i class="bi bi-hourglass-split text-warning" aria-hidden="true"></i>
+              <span>Data Perlu Verifikasi:</span>
+              <span class="badge rounded-pill bg-warning text-dark tabular-nums" id="kpi-verif-pending-count">0</span>
+            </button>
+            <button type="button" class="gov-metric-btn" id="btn-dash-open-mutasi">
+              <i class="bi bi-arrow-left-right text-primary" aria-hidden="true"></i>
+              <span>Usulan Mutasi OPD Menunggu:</span>
+              <span class="badge rounded-pill badge-mutasi-count tabular-nums" id="kpi-mutasi-pending-count">0</span>
+            </button>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold btn-touch-44" id="btn-dash-open-log-archive">
+              <i class="bi bi-archive me-1" aria-hidden="true"></i> Arsip Log Aktivitas
+            </button>
+          </div>
+        </div>
+
         <!-- Grafik Baris 1: Sebaran OPD & Komposisi Pegawai (Status, Formasi PPPK, Jenis Kelamin) -->
         <div class="row g-3 mb-3">
           <div class="col-lg-6">
@@ -850,9 +880,16 @@
                 tampil</small>
             </div>
             <div class="d-flex flex-wrap gap-2">
-              <button class="btn btn-outline-danger btn-sm fw-semibold px-3 editor-only d-none" id="btn-bulk-delete"
+              <button class="btn btn-outline-success btn-sm fw-semibold px-3 admin-only d-none btn-touch-44" id="btn-bulk-verify"
+                style="display:none !important;" disabled>
+                <i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i> Verifikasi Terpilih (<span id="bulk-verify-count">0</span>)
+              </button>
+              <button class="btn btn-outline-danger btn-sm fw-semibold px-3 editor-only d-none btn-touch-44" id="btn-bulk-delete"
                 style="display:none !important;" disabled>
                 <i class="bi bi-trash-fill me-1" aria-hidden="true"></i> Hapus Terpilih (<span id="bulk-delete-count">0</span>)
+              </button>
+              <button class="btn btn-outline-primary btn-sm fw-semibold px-3 editor-only d-none btn-touch-44" id="btn-open-mutasi">
+                <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Mutasi OPD
               </button>
               <button class="btn btn-outline-secondary btn-sm fw-semibold px-3 admin-only d-none" id="btn-open-trash" title="Lihat & Pulihkan Data ASN yang Dihapus">
                 <i class="bi bi-trash3 me-1" aria-hidden="true"></i> Sampah <span class="badge bg-secondary ms-1" id="badge-trash-count">0</span>
@@ -887,7 +924,7 @@
           <!-- Panel Filter Cerdas + Filter Lanjutan + Active Filter Chips -->
           <div class="rounded-3 p-3 mb-3 border" style="background-color: var(--bg-canvas);">
             <div class="row g-2 align-items-end">
-              <div class="col-sm-6 col-lg-3">
+              <div class="col-sm-6 col-lg-2">
                 <label for="filter-opd" class="form-label small fw-semibold mb-1">Filter OPD</label>
                 <select id="filter-opd" class="form-select form-select-sm">
                   <option value="">Semua OPD</option>
@@ -911,7 +948,15 @@
                   <option value="">Semua Box Talenta</option>
                 </select>
               </div>
-              <div class="col-sm-12 col-lg-3 d-flex gap-2">
+              <div class="col-sm-6 col-lg-2" id="wrap-filter-verifikasi">
+                <label for="filter-verifikasi" class="form-label small fw-semibold mb-1">Verifikasi Data</label>
+                <select id="filter-verifikasi" class="form-select form-select-sm">
+                  <option value="">Semua Verifikasi</option>
+                  <option value="Terverifikasi">Terverifikasi BKPSDM</option>
+                  <option value="Perlu Verifikasi">Perlu Verifikasi</option>
+                </select>
+              </div>
+              <div class="col-sm-12 col-lg-2 d-flex gap-2">
                 <button type="button" class="btn btn-outline-primary btn-sm flex-fill text-nowrap" id="btn-toggle-adv-filter" aria-expanded="false" aria-controls="asn-advanced-filters">
                   <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Lanjutan
                   <span class="badge rounded-pill bg-primary text-white ms-1 d-none" id="adv-filter-count">0</span>
@@ -962,6 +1007,17 @@
             <div id="asn-active-filter-chips" class="filter-chips-bar d-none" aria-live="polite" aria-label="Filter aktif"></div>
           </div>
 
+          <!-- Bar Aksi Cepat Verifikasi Massal (Khusus Admin saat Filter Perlu Verifikasi Aktif) -->
+          <div id="asn-filter-verify-bar" class="asn-filter-verify-bar admin-only d-none" role="region" aria-label="Verifikasi data hasil filter">
+            <div class="small fw-semibold">
+              <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+              Menampilkan <strong id="filter-verify-pending-count">0</strong> pegawai dengan status <strong>Perlu Verifikasi</strong> BKPSDM.
+            </div>
+            <button type="button" class="btn btn-success btn-sm fw-semibold btn-touch-44" id="btn-verify-all-filtered">
+              <i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i> Verifikasi Semua Hasil Filter
+            </button>
+          </div>
+
           <!-- Tabel Data ASN -->
           <div class="table-responsive">
             <table id="table-asn" class="table table-hover align-middle w-100" style="font-size: 0.88rem;">
@@ -978,6 +1034,7 @@
                   <th>Status</th>
                   <th>Tgl SK CPNS / PNS</th>
                   <th>Box Talenta</th>
+                  <th>Verifikasi</th>
                   <th class="admin-col">Aksi</th>
                 </tr>
               </thead>
@@ -1044,6 +1101,32 @@
             </div>
           </div>
 
+          <!-- Panel Arsip & Rotasi Log Aktivitas (Pilar 3 - Khusus Admin) -->
+          <div class="d-flex flex-wrap align-items-center justify-content-between p-3 mb-3 log-archive-panel" id="card-log-archive-control" style="background-color: var(--bg-canvas);">
+            <div class="d-flex align-items-center gap-3">
+              <div class="kpi-icon-badge" style="background-color: var(--accent-soft); color: var(--accent-primary);">
+                <i class="bi bi-archive-fill" aria-hidden="true"></i>
+              </div>
+              <div>
+                <div class="fw-bold small">Arsip &amp; Rotasi Otomatis Log_Aktivitas</div>
+                <div class="text-muted" style="font-size: 0.75rem;" id="log-archive-status-summary">
+                  Jadwal Mingguan: <span id="log-archive-status-badge" class="badge badge-mutasi badge-mutasi-cancelled">Memeriksa...</span>
+                  <span class="mx-1">|</span> Log Aktif: <strong id="log-archive-active-rows">-</strong> baris
+                  <span class="mx-1">|</span> Retensi: <strong id="log-archive-retention-text">180 hari / maks. 5.000 baris</strong>
+                </div>
+                <div class="text-muted mt-1 d-none" style="font-size: 0.72rem;" id="log-archive-last-run">-</div>
+              </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-2 mt-md-0">
+              <button type="button" class="btn btn-outline-primary btn-sm fw-semibold btn-touch-44" id="btn-config-auto-log-archive">
+                <i class="bi bi-calendar2-week me-1" aria-hidden="true"></i> <span id="btn-config-auto-log-archive-label">Atur Jadwal Rotasi</span>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm fw-semibold btn-touch-44" id="btn-archive-logs-now">
+                <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i> Arsipkan Log Lama Sekarang
+              </button>
+            </div>
+          </div>
+
           <!-- Slicer & Pencarian Log -->
           <div class="rounded-3 p-3 mb-3 border" style="background-color: var(--bg-canvas);">
             <div class="row g-2 align-items-center">
@@ -1065,6 +1148,9 @@
                   <option value="HAPUS_MASSAL_ASN">HAPUS_MASSAL_ASN (Hapus Banyak)</option>
                   <option value="IMPOR_MASSAL_ASN">IMPOR_MASSAL_ASN (Impor Excel)</option>
                   <option value="FOTO_ASN">FOTO_ASN (Unggah / Ganti / Hapus Foto)</option>
+                  <option value="VERIFIKASI">VERIFIKASI (Verifikasi Data OPD vs BKPSDM)</option>
+                  <option value="MUTASI">MUTASI_OPD (Usulan &amp; Eksekusi Mutasi)</option>
+                  <option value="ARSIP_LOG">ARSIP_LOG (Arsip &amp; Rotasi Log Aktivitas)</option>
                   <option value="KELOLA_MASTER">KELOLA_MASTER (Opsi Master)</option>
                   <option value="KATEGORI_MASTER">KATEGORI_MASTER (Kartu Kustom)</option>
                   <option value="PENGGUNA">PENGGUNA (Manajemen Akun)</option>
@@ -1293,6 +1379,10 @@
               <div class="col-md-6">
                 <label for="asn-opd" class="form-label small fw-semibold">OPD / Unit Kerja <span class="text-danger">*</span></label>
                 <select id="asn-opd" class="form-select" required></select>
+                <div id="asn-opd-mutasi-hint" class="form-text mt-1 d-none" style="font-size: 0.75rem;">
+                  Perpindahan unit kerja pegawai dikunci untuk Operator OPD. Ajukan melalui menu
+                  <button type="button" class="btn btn-link btn-sm p-0 align-baseline fw-semibold" id="btn-form-asn-goto-mutasi">Usulan Mutasi OPD</button>.
+                </div>
               </div>
               <div class="col-md-4" id="col-asn-golongan">
                 <label for="asn-golongan" class="form-label small fw-semibold">Pangkat / Golongan <span
@@ -2134,6 +2224,7 @@
                     <h3 class="h5 fw-bold text-dark mb-0" id="dash-modal-nama">-</h3>
                     <span class="badge bg-primary rounded-pill px-2" id="dash-modal-jenis">-</span>
                     <span class="badge rounded-pill px-2" id="dash-modal-gender-badge">-</span>
+                    <span id="dash-modal-verif-badge"></span>
                   </div>
                   <div class="small text-muted font-monospace">
                     <i class="bi bi-credit-card-2-front me-1 text-primary" aria-hidden="true"></i>NIP: <b id="dash-modal-nip" class="text-dark">-</b>
@@ -2221,6 +2312,12 @@
             </button>
             <button type="button" class="btn btn-outline-primary btn-sm fw-semibold editor-only d-none" id="btn-dash-modal-photo">
               <i class="bi bi-camera me-1" aria-hidden="true"></i> Kelola Foto
+            </button>
+            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold editor-only d-none" id="btn-dash-modal-mutasi">
+              <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i> Mutasi OPD
+            </button>
+            <button type="button" class="btn btn-success btn-sm fw-semibold admin-only d-none" id="btn-dash-modal-verify">
+              <i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i> Verifikasi Data
             </button>
             <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark editor-only d-none" id="btn-dash-modal-edit-asn">
               <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Edit Data
@@ -2445,6 +2542,141 @@
         <div class="modal-footer bg-light py-2">
           <small class="text-muted me-auto">Aturan aktif: 1 OPD dikelola secara eksklusif oleh maksimal 1 akun Operator OPD aktif.</small>
           <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal">Tutup</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL MUTASI / PINDAH OPD ANTAR UNIT KERJA (PILAR 1) -->
+  <div class="modal fade" id="modalMutasiOpd" tabindex="-1" aria-labelledby="modalMutasiOpdLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header modal-header-editorial text-white py-3">
+          <div>
+            <h2 class="modal-title h5 fw-bold mb-0" id="modalMutasiOpdLabel">
+              <i class="bi bi-arrow-left-right me-2" aria-hidden="true"></i>Mutasi / Pindah OPD Antar Unit Kerja
+            </h2>
+            <small class="opacity-75" id="mutasi-modal-subtitle">Kelola usulan perpindahan pegawai antar OPD secara tercatat ke Riwayat Karir</small>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body p-3 p-md-4">
+          <ul class="nav nav-tabs mb-3" id="mutasiTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button class="nav-link active fw-semibold" id="tab-mutasi-queue" data-bs-toggle="tab" data-bs-target="#pane-mutasi-queue" type="button" role="tab" aria-controls="pane-mutasi-queue" aria-selected="true">
+                <i class="bi bi-list-check me-1" aria-hidden="true"></i> Daftar &amp; Antrean Mutasi
+                <span class="badge rounded-pill bg-warning text-dark ms-1" id="mutasi-tab-pending-count">0</span>
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link fw-semibold" id="tab-mutasi-form" data-bs-toggle="tab" data-bs-target="#pane-mutasi-form" type="button" role="tab" aria-controls="pane-mutasi-form" aria-selected="false">
+                <i class="bi bi-send-plus me-1" aria-hidden="true"></i> <span id="mutasi-tab-form-label">Ajukan / Eksekusi Mutasi</span>
+              </button>
+            </li>
+          </ul>
+
+          <div class="tab-content">
+            <!-- Tab 1: Antrean & Riwayat Usulan Mutasi -->
+            <div class="tab-pane fade show active" id="pane-mutasi-queue" role="tabpanel" aria-labelledby="tab-mutasi-queue">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex flex-wrap gap-2 flex-grow-1">
+                  <div class="input-group input-group-sm" style="max-width: 280px;">
+                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                    <label for="mutasi-filter-search" class="visually-hidden">Cari usulan mutasi</label>
+                    <input type="text" id="mutasi-filter-search" class="form-control" placeholder="Cari NIP, nama, atau OPD...">
+                  </div>
+                  <div style="min-width: 170px;">
+                    <label for="mutasi-filter-status" class="visually-hidden">Filter status mutasi</label>
+                    <select id="mutasi-filter-status" class="form-select form-select-sm">
+                      <option value="">Semua Status</option>
+                      <option value="Menunggu">Menunggu Persetujuan</option>
+                      <option value="Disetujui">Disetujui</option>
+                      <option value="Ditolak">Ditolak</option>
+                      <option value="Dibatalkan">Dibatalkan</option>
+                    </select>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm fw-semibold btn-touch-44" id="btn-refresh-mutasi-queue">
+                  <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i> Muat Ulang
+                </button>
+              </div>
+
+              <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                <table class="table table-hover align-middle border mb-0" style="font-size: 0.84rem;" id="table-mutasi-opd">
+                  <thead class="table-light sticky-top">
+                    <tr>
+                      <th>Tanggal / ID</th>
+                      <th>Pegawai</th>
+                      <th>OPD Asal &amp; Tujuan</th>
+                      <th>Detail SK &amp; Catatan</th>
+                      <th>Status</th>
+                      <th class="text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tbody-mutasi-opd">
+                    <tr><td colspan="6" class="text-center text-muted py-4">Memuat data mutasi OPD...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- Tab 2: Form Pengajuan Usulan / Mutasi Langsung Admin -->
+            <div class="tab-pane fade" id="pane-mutasi-form" role="tabpanel" aria-labelledby="tab-mutasi-form">
+              <form id="form-mutasi-opd" novalidate>
+                <div class="alert alert-info py-2 px-3 small mb-3" id="mutasi-form-role-note">
+                  Operator OPD mengajukan usulan mutasi keluar untuk pegawai pada OPD kewenangannya. Data ASN baru diperbarui setelah disetujui Admin BKPSDM.
+                </div>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="mutasi-select-pegawai" class="form-label small fw-semibold">Pilih Pegawai ASN <span class="text-danger">*</span></label>
+                    <select id="mutasi-select-pegawai" class="form-select form-select-sm" required>
+                      <option value="">-- Pilih Pegawai --</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="mutasi-opd-asal" class="form-label small fw-semibold">OPD Asal Saat Ini</label>
+                    <input type="text" id="mutasi-opd-asal" class="form-control form-control-sm" readonly placeholder="Otomatis terisi dari profil ASN">
+                  </div>
+                  <div class="col-md-6">
+                    <label for="mutasi-opd-tujuan" class="form-label small fw-semibold">OPD Tujuan <span class="text-danger">*</span></label>
+                    <select id="mutasi-opd-tujuan" class="form-select form-select-sm" required>
+                      <option value="">-- Pilih OPD Tujuan --</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label for="mutasi-jabatan-baru" class="form-label small fw-semibold">Jabatan Baru di OPD Tujuan <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="text" id="mutasi-jabatan-baru" class="form-control form-control-sm" placeholder="Kosongkan jika jabatan tetap sama">
+                  </div>
+                  <div class="col-md-4">
+                    <label for="mutasi-nomor-sk" class="form-label small fw-semibold">Nomor SK Mutasi <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="text" id="mutasi-nomor-sk" class="form-control form-control-sm" placeholder="Contoh: 821/14/BKPSDM/2027">
+                  </div>
+                  <div class="col-md-4">
+                    <label for="mutasi-tanggal-sk" class="form-label small fw-semibold">Tanggal SK <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="date" id="mutasi-tanggal-sk" class="form-control form-control-sm">
+                  </div>
+                  <div class="col-md-4">
+                    <label for="mutasi-tmt" class="form-label small fw-semibold">TMT Mutasi <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <input type="date" id="mutasi-tmt" class="form-control form-control-sm">
+                  </div>
+                  <div class="col-12">
+                    <label for="mutasi-catatan" class="form-label small fw-semibold" id="mutasi-catatan-label">Catatan / Alasan Mutasi</label>
+                    <textarea id="mutasi-catatan" class="form-control form-control-sm" rows="2" placeholder="Tuliskan catatan pengajuan atau dasar kebutuhan organisasi..."></textarea>
+                  </div>
+                </div>
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-3 pt-2 border-top">
+                  <button type="button" class="btn btn-outline-secondary btn-sm btn-touch-44" id="btn-mutasi-cancel-form">Kembali ke Daftar</button>
+                  <button type="submit" class="btn btn-primary btn-sm fw-semibold px-3 btn-touch-44" id="btn-submit-mutasi">
+                    <i class="bi bi-send-fill me-1" aria-hidden="true"></i> <span id="btn-submit-mutasi-label">Kirim Usulan Mutasi</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light py-2">
+          <small class="text-muted me-auto">Mutasi yang disetujui otomatis memperbarui OPD di Data ASN &amp; mencatat Riwayat Karir.</small>
+          <button type="button" class="btn btn-secondary btn-sm px-3 btn-touch-44" data-bs-dismiss="modal">Tutup</button>
         </div>
       </div>
     </div>

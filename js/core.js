@@ -18,6 +18,9 @@ const AppState = {
   dtInstance: null,
   webAppUrl: '',
   trashCount: 0,
+  mutasiPendingCount: 0,
+  mutasiList: [],
+  logArchiveStatus: null,
   bknRules: null,
   serviceStatus: null
 };
@@ -459,7 +462,11 @@ const SYSTEM_TECHNICAL_ASN_KEYS = [
   'tingkat_potensial',
   'status_disiplin',
   'gaji_pokok_terakhir',
-  'foto_file_id'
+  'foto_file_id',
+  'verifikasi_status',
+  'verifikasi_oleh',
+  'verifikasi_pada',
+  'verifikasi_catatan'
 ];
 
 function extractAsnInitials(rawName) {
@@ -497,6 +504,10 @@ function filterBiodataCustomEntries(customFields) {
   if (!customFields || typeof customFields !== 'object') return [];
   const hiddenSet = new Set(SYSTEM_TECHNICAL_ASN_KEYS);
   hiddenSet.add('foto_file_id');
+  hiddenSet.add('verifikasi_status');
+  hiddenSet.add('verifikasi_oleh');
+  hiddenSet.add('verifikasi_pada');
+  hiddenSet.add('verifikasi_catatan');
   return Object.entries(customFields).filter(function (entry) {
     const key = String(entry[0] || '').trim();
     const val = String(entry[1] == null ? '' : entry[1]).trim();
@@ -504,6 +515,97 @@ function filterBiodataCustomEntries(customFields) {
     return Boolean(val && val !== '-');
   });
 }
+
+const GovernanceUiHelper = {
+  normalizeVerificationStatus: function (raw) {
+    const clean = String(raw == null ? '' : raw).trim().toLowerCase();
+    if (clean === 'perlu verifikasi') return 'Perlu Verifikasi';
+    return 'Terverifikasi';
+  },
+
+  formatVerificationBadgeHtml: function (item) {
+    const cf = (item && item.custom_fields && typeof item.custom_fields === 'object') ? item.custom_fields : {};
+    const rawStatus = (item && item.verifikasi_status !== undefined && item.verifikasi_status !== '')
+      ? item.verifikasi_status
+      : cf.verifikasi_status;
+    const status = this.normalizeVerificationStatus(rawStatus);
+    const oleh = String((item && item.verifikasi_oleh) || cf.verifikasi_oleh || '').trim();
+    const pada = String((item && item.verifikasi_pada) || cf.verifikasi_pada || '').trim();
+    const catatan = String((item && item.verifikasi_catatan) || cf.verifikasi_catatan || '').trim();
+
+    const safeEsc = typeof esc === 'function'
+      ? esc
+      : function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+
+    if (status === 'Perlu Verifikasi') {
+      const tipParts = ['Menunggu verifikasi Admin BKPSDM'];
+      if (catatan) tipParts.push('Catatan: ' + catatan);
+      return '<span class="badge badge-verif badge-verif-pending" title="' + safeEsc(tipParts.join(' | ')) + '">' +
+        '<i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Perlu Verifikasi</span>';
+    }
+
+    const tipParts = ['Data terverifikasi BKPSDM'];
+    if (oleh) tipParts.push('Oleh: ' + oleh);
+    if (pada) tipParts.push('Pada: ' + pada);
+    if (catatan) tipParts.push('Catatan: ' + catatan);
+    return '<span class="badge badge-verif badge-verif-verified" title="' + safeEsc(tipParts.join(' | ')) + '">' +
+      '<i class="bi bi-patch-check-fill me-1" aria-hidden="true"></i>Terverifikasi</span>';
+  },
+
+  formatMutasiStatusBadgeHtml: function (rawStatus) {
+    const clean = String(rawStatus || '').trim();
+    const safeEsc = typeof esc === 'function'
+      ? esc
+      : function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    if (clean === 'Disetujui') {
+      return '<span class="badge badge-mutasi badge-mutasi-approved"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Disetujui</span>';
+    }
+    if (clean === 'Ditolak') {
+      return '<span class="badge badge-mutasi badge-mutasi-rejected"><i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>Ditolak</span>';
+    }
+    if (clean === 'Dibatalkan') {
+      return '<span class="badge badge-mutasi badge-mutasi-cancelled"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Dibatalkan</span>';
+    }
+    if (clean === 'Menunggu' || !clean) {
+      return '<span class="badge badge-mutasi badge-mutasi-pending"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Menunggu</span>';
+    }
+    return '<span class="badge badge-mutasi badge-mutasi-cancelled">' + safeEsc(clean) + '</span>';
+  },
+
+  countVerificationStats: function (rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    let verified = 0;
+    let pending = 0;
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!item || typeof item !== 'object') continue;
+      const cf = (item.custom_fields && typeof item.custom_fields === 'object') ? item.custom_fields : {};
+      const raw = (item.verifikasi_status !== undefined && item.verifikasi_status !== '') ? item.verifikasi_status : cf.verifikasi_status;
+      if (this.normalizeVerificationStatus(raw) === 'Perlu Verifikasi') {
+        pending++;
+      } else {
+        verified++;
+      }
+    }
+    return { total: verified + pending, verified: verified, pending: pending };
+  },
+
+  computeMutasiQueueSummary: function (items) {
+    const list = Array.isArray(items) ? items : [];
+    const summary = { total: 0, menunggu: 0, disetujui: 0, ditolak: 0, dibatalkan: 0 };
+    for (let i = 0; i < list.length; i++) {
+      const it = list[i];
+      if (!it || typeof it !== 'object') continue;
+      summary.total++;
+      const st = String(it.status || '').trim();
+      if (st === 'Disetujui') summary.disetujui++;
+      else if (st === 'Ditolak') summary.ditolak++;
+      else if (st === 'Dibatalkan') summary.dibatalkan++;
+      else summary.menunggu++;
+    }
+    return summary;
+  }
+};
 
 const ASN_PHOTO_SESSION_KEY = 'ASN_PHOTO_CACHE_V1';
 const ASN_PHOTO_SESSION_MAX_ITEMS = 36;
@@ -945,6 +1047,7 @@ if (typeof window !== 'undefined') {
   window.extractAsnInitials = extractAsnInitials;
   window.filterBiodataCustomEntries = filterBiodataCustomEntries;
   window.AsnPhotoManager = AsnPhotoManager;
+  window.GovernanceUiHelper = GovernanceUiHelper;
 }
 
 function unpackCompactAsnData(compact) {
@@ -967,6 +1070,10 @@ function unpackCompactAsnData(compact) {
       obj.custom_fields[customKeys[c]] = r[baseLen + c] !== undefined && r[baseLen + c] !== null ? r[baseLen + c] : '';
     }
     obj.foto_file_id = String((obj.custom_fields && obj.custom_fields.foto_file_id) || '').trim();
+    obj.verifikasi_status = GovernanceUiHelper.normalizeVerificationStatus(obj.custom_fields && obj.custom_fields.verifikasi_status);
+    obj.verifikasi_oleh = String((obj.custom_fields && obj.custom_fields.verifikasi_oleh) || '').trim();
+    obj.verifikasi_pada = String((obj.custom_fields && obj.custom_fields.verifikasi_pada) || '').trim();
+    obj.verifikasi_catatan = String((obj.custom_fields && obj.custom_fields.verifikasi_catatan) || '').trim();
     if (canMigrateBox && obj.tipe_box) {
       obj.tipe_box = BknRulesEngine.migrateLegacyTipeBoxLabel(obj.tipe_box);
     }
@@ -993,6 +1100,7 @@ function loadAllApplicationData(isSilentRestore) {
       AppState.master = res.master || { pangkat_golongan: [], eselon: [], opd: [], tipe_box: [] };
       AppState.webAppUrl = res.webAppUrl || '';
       AppState.trashCount = Number(res.trashCount || 0);
+      AppState.mutasiPendingCount = Number(res.mutasiPendingCount || 0);
       AppState.bknRules = res.bknRules || null;
       if (
         AppState.bknRules &&
